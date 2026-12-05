@@ -20,7 +20,7 @@ exclude = ["docs/", "scripts/", ".github/", "rust-toolchain.toml"]
 [dependencies]
 walkdir = "2.5.0"
 rayon = "1.12.0"
-jomini = { version = "0.37.1", features = ["envelope"] }
+jomini = { version = "0.39.0", features = ["envelope"] }
 clap = { version = "4", features = ["derive"] }
 displaydoc = "0.2.7"
 miette = { version = "7", features = ["fancy"] }
