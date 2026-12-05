@@ -46,14 +46,25 @@ const fn kind_names(kind: BlockKind) -> (&'static str, &'static str) {
         BlockKind::CountryLeader => ("country_leader", "Country leader"),
         BlockKind::Decision => ("decision", "Decision"),
         BlockKind::DecisionCategory => ("decision_category", "Decision category"),
+        BlockKind::DynamicModifier => ("dynamic_modifier", "Dynamic modifier"),
         BlockKind::Event => ("event", "Event"),
         BlockKind::EventDesc => ("event_desc", "Event description"),
         BlockKind::EventOption => ("event_option", "Event option"),
         BlockKind::FieldMarshal => ("field_marshal", "Field marshal"),
         BlockKind::Focus => ("focus", "Focus"),
+        BlockKind::FocusInlayWindow => ("focus_inlay_window", "Focus tree inlay window"),
         BlockKind::FocusOffset => ("focus_offset", "Focus offset"),
+        BlockKind::FocusShortcut => ("focus_shortcut", "Focus tree shortcut"),
         BlockKind::FocusTree => ("focus_tree", "Focus tree"),
         BlockKind::Idea => ("idea", "Idea"),
+        BlockKind::MilitaryIndustrialOrganization => (
+            "military_industrial_organization",
+            "Military-industrial organisation",
+        ),
+        BlockKind::MilitaryIndustrialOrganizationTrait => (
+            "military_industrial_organization_trait",
+            "Military-industrial organisation trait",
+        ),
         BlockKind::NavyLeader => ("navy_leader", "Navy leader"),
         BlockKind::Scientist => ("scientist", "Scientist"),
         BlockKind::Technology => ("technology", "Technology"),
@@ -84,6 +95,10 @@ fn location(kind: BlockKind) -> String {
         BlockKind::DecisionCategory => {
             "`<category>` in `common/decisions/categories/*.txt`".to_owned()
         }
+        BlockKind::DynamicModifier => "A top-level block in `common/dynamic_modifiers/*.txt` (but \
+                                       not `@` variables). Its fields are mostly modifiers, so \
+                                       none has a place."
+            .to_owned(),
         BlockKind::Event => format!(
             "A top-level {} in `events/*.txt`",
             code_list(schema::EVENT_TYPES)
@@ -97,11 +112,26 @@ fn location(kind: BlockKind) -> String {
             "`focus_tree > focus` in `common/national_focus/*.txt`, and a top-level {}",
             code_list(schema::ROOT_FOCUS_KEYS)
         ),
+        BlockKind::FocusInlayWindow => {
+            "`focus_tree > inlay_window` in `common/national_focus/*.txt`".to_owned()
+        }
         BlockKind::FocusOffset => "A focus's `offset` in `common/national_focus/*.txt`".to_owned(),
+        BlockKind::FocusShortcut => {
+            "`focus_tree > shortcut` in `common/national_focus/*.txt`".to_owned()
+        }
         BlockKind::FocusTree => "A top-level `focus_tree` in `common/national_focus/*.txt` (its \
                                  own fields: its focuses are sorted by focus sorting)"
             .to_owned(),
         BlockKind::Idea => "`ideas > <category> > <idea>` in `common/ideas/*.txt`".to_owned(),
+        BlockKind::MilitaryIndustrialOrganization => "A top-level block in \
+                                                      `common/military_industrial_organization/\
+                                                      organizations/*.txt` (but not `@` \
+                                                      variables)"
+            .to_owned(),
+        BlockKind::MilitaryIndustrialOrganizationTrait => "An organisation's `trait` in \
+                                                           `common/military_industrial_organization/\
+                                                           organizations/*.txt`"
+            .to_owned(),
         BlockKind::NavyLeader => role("navy_leader"),
         BlockKind::Scientist => role("scientist"),
         BlockKind::Technology => "`technologies > <technology>` in \
@@ -172,6 +202,7 @@ fn options(command: &clap::Command) -> Vec<Value> {
 /// to and why the field has no effect.
 fn redundant_rule(rule: &RedundantRule) -> Value {
     let (kind, value) = match rule.value {
+        Redundant::AnyWhen(_) => ("any_when", None),
         Redundant::Block(pairs) => {
             let pairs: Vec<String> = pairs
                 .iter()
@@ -195,6 +226,15 @@ fn redundant_rule(rule: &RedundantRule) -> Value {
         "repeatable": rule.repeatable,
         "value": value,
         "value_kind": kind,
+        "when": match rule.value {
+            Redundant::AnyWhen(pairs) => pairs
+                .iter()
+                .map(|(key, value)| format!("{key} = {value}"))
+                .collect(),
+            Redundant::Block(_) | Redundant::EmptyBlock | Redundant::OwnName | Redundant::Scalar(_) => {
+                Vec::new()
+            }
+        },
     })
 }
 
@@ -203,6 +243,10 @@ fn redundant_rule(rule: &RedundantRule) -> Value {
 /// `redundant_available_empty`: lowercase letters, digits and `_`.
 fn rule_id(rule: &RedundantRule) -> String {
     let value = match rule.value {
+        Redundant::AnyWhen(pairs) => std::iter::once("when")
+            .chain(pairs.iter().flat_map(|&(key, value)| [key, value]))
+            .collect::<Vec<_>>()
+            .join("_"),
         Redundant::Block(pairs) => pairs
             .iter()
             .flat_map(|&(key, value)| [key, value])
@@ -229,16 +273,28 @@ fn rule_id(rule: &RedundantRule) -> String {
 pub fn rules_json() -> String {
     let mut command = crate::Args::command();
     command.build();
+    let misspellings: Vec<&str> = crate::loc_file::MISSPELLINGS
+        .iter()
+        .map(|&(wrong, _)| wrong)
+        .collect();
+    let colours: Vec<&str> = crate::loc_file::VANILLA_COLOURS
+        .split("")
+        .filter(|colour| !colour.is_empty())
+        .collect();
     let document = json!({
         "block_kinds": BlockKind::ALL.map(block_kind),
         "constants": {
+            "doubled_words": code_list(crate::loc_file::DOUBLED),
             "max_item_digits": crate::reflow::MAX_ITEM_DIGITS,
             "max_marker": crate::reflow::MAX_MARKER,
             "max_shown": crate::MAX_MISSING,
             "min_text_columns": crate::reflow::MIN_TEXT_COLUMNS,
+            "misspellings": code_list(&misspellings),
+            "placeholders": code_list(crate::loc_file::PLACEHOLDERS),
             "tab_width": crate::inline::TAB_WIDTH,
             "unwrapped_margin": crate::reflow::UNWRAPPED_MARGIN,
             "unwrapped_width": crate::reflow::UNWRAPPED_WIDTH,
+            "vanilla_colours": code_list(&colours),
         },
         "environment": [
             { "name": crate::game::GAME_DIR_VAR, "option": "game_dir" },

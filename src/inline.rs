@@ -11,13 +11,16 @@
 //! 1. Spacing. Every single-line block whose text differs from its canonical
 //!    form is replaced by it. Outside single-line blocks, the gaps between a
 //!    key and its operator, an operator and its value, a key and the `{` of
-//!    an operator-less block, and a tag and its `{` become exactly one space
-//!    when they hold only spaces and tabs; a gap holding a line break or a
-//!    comment is left alone.
+//!    an operator-less block, a tag and its `{`, two entries on one line, and
+//!    a brace and an entry on its line become exactly one space when they
+//!    hold only spaces and tabs; a gap holding a line break or a comment is
+//!    left alone.
 //! 2. Joining. A multi-line block is replaced by its canonical form when it
-//!    holds exactly one `key op scalar` entry or only bare scalars, has no
-//!    comment and no multi-line string, is not a definition block (see
-//!    [`schema::block_kind`]), and the line it then forms fits in
+//!    holds exactly one `key op scalar` entry, only bare scalars, just an `x`
+//!    and a `y` (a position), or exactly one entry whose block could be
+//!    joined so itself (a chain, `NOT = { OR = { a = b } }`); has no comment
+//!    and no multi-line string; is not a definition block, nor holds one
+//!    (see [`schema::block_kind`]); and the line it then forms fits in
 //!    `max_width` columns. Empty blocks are left alone: vanilla writes most
 //!    of them over two lines.
 //!
@@ -33,7 +36,7 @@
 //! BOM are preserved. Joining is one-way: a single-line block is never split,
 //! however long.
 
-use crate::cst::{self, Block, Document, Edit, Entry, Scalar, Span, Value};
+use crate::cst::{self, Block, Document, Edit, Entry, OpKind, Scalar, Span, Value};
 use crate::schema::{self, FileKind};
 
 /// The UTF-8 byte order mark; a leading one takes no columns.
@@ -55,8 +58,9 @@ pub struct Stats {
     /// Multi-line blocks joined onto one line.
     pub joined: usize,
     /// Entries whose spacing around an operator, or before the `{` of an
-    /// operator-less or tagged block, was normalised, plus single-line
-    /// blocks rewritten in their canonical form.
+    /// operator-less or tagged block, was normalised, gaps between entries
+    /// (or an entry and a brace) on one line, and single-line blocks
+    /// rewritten in their canonical form.
     pub respaced: usize,
 }
 
@@ -99,9 +103,7 @@ impl<'doc> Joiner<'doc> {
         let Some(span) = block.span() else {
             return;
         };
-        let joinable = has_joinable_entries(src, block)
-            && !block.has_comments_recursive()
-            && schema::block_kind(self.file, path).is_none();
+        let joinable = is_joinable(src, self.file, path, block) && !block.has_comments_recursive();
         if !joinable {
             return;
         }
@@ -244,10 +246,20 @@ pub fn columns(pieces: &[&str]) -> usize {
         })
 }
 
-/// Whether `block`'s contents may be joined: exactly one `key op scalar`
-/// entry, or one or more bare scalars, with no scalar spanning lines.
-fn has_joinable_entries(src: &str, block: &Block) -> bool {
+/// Whether `block`, the value of the entry at `path`, may be joined: it is
+/// not a definition block, and it holds exactly one `key op scalar` entry,
+/// one or more bare scalars, just an `x = ..` and a `y = ..`, or exactly one
+/// entry whose block may be joined (a chain), with no scalar spanning lines.
+fn is_joinable(src: &str, file: FileKind, path: &[&str], block: &Block) -> bool {
+    if schema::block_kind(file, path).is_some() {
+        return false;
+    }
     let one_line = |scalar: &Scalar| !scalar.text(src).contains('\n');
+    let assigns = |entry: &Entry, name: &str| {
+        entry.key_str(src) == Some(name)
+            && entry.op.is_some_and(|op| op.kind == OpKind::Eq)
+            && matches!(&entry.value, Value::Scalar(value) if one_line(value))
+    };
     match block.entries.as_slice() {
         [] => false,
         [
@@ -257,6 +269,19 @@ fn has_joinable_entries(src: &str, block: &Block) -> bool {
                 ..
             },
         ] => one_line(key) && one_line(value),
+        [
+            entry @ Entry {
+                key: Some(key),
+                value: Value::Block(inner),
+                ..
+            },
+        ] => {
+            let mut inner_path = path.to_vec();
+            inner_path.push(entry.key_str(src).unwrap_or_default());
+            one_line(key) && is_joinable(src, file, &inner_path, inner)
+        }
+        [first, second] if assigns(first, "x") && assigns(second, "y") => true,
+        [first, second] if assigns(first, "y") && assigns(second, "x") => true,
         entries => entries.iter().all(|entry| {
             entry.key.is_none() && matches!(&entry.value, Value::Scalar(value) if one_line(value))
         }),
@@ -298,6 +323,36 @@ fn render_block(src: &str, block: &Block, out: &mut String) {
         }
     }
     out.push_str(" }");
+}
+
+/// Pushes edits making each gap of the multi-line (or root) `block` between
+/// two of its entries, or between a brace and an entry, that holds only
+/// spaces and tabs exactly one space. Returns how many it pushed.
+fn respace_between(src: &str, block: &Block, edits: &mut Vec<Edit>) -> usize {
+    let mut gaps = Vec::new();
+    if let (Some(open), Some(first)) = (block.open, block.entries.first()) {
+        gaps.push((open + 1, first.span.start));
+    }
+    gaps.extend(block.entries.windows(2).filter_map(|pair| match pair {
+        [first, second] => Some((first.span.end, second.span.start)),
+        _ => None,
+    }));
+    if let (Some(close), Some(last)) = (block.close, block.entries.last()) {
+        gaps.push((last.span.end, close));
+    }
+    let pushed = edits.len();
+    for (start, end) in gaps {
+        let span = Span { end, start };
+        let text = span.text(src);
+        if !text.is_empty() && text != " " && text.bytes().all(|byte| byte == b' ' || byte == b'\t')
+        {
+            edits.push(Edit {
+                replacement: " ".to_owned(),
+                span,
+            });
+        }
+    }
+    edits.len() - pushed
 }
 
 /// Pushes edits making each gap of `entry` that holds only spaces and tabs
@@ -410,6 +465,7 @@ fn spacing_edits(doc: &Document<'_>) -> (Vec<Edit>, usize) {
     // reused buffer spares an allocation per block.
     let mut rendering = String::new();
     while let Some(block) = stack.pop() {
+        changed += respace_between(src, block, &mut edits);
         for entry in &block.entries {
             if respace_entry(src, entry, &mut edits) {
                 changed += 1;
@@ -789,7 +845,7 @@ mod tests {
         assert_other(
             "tags = {\n\t\tGER   FRA\n\tITA }\n",
             "tags = { GER FRA ITA }\n",
-            (1, 0),
+            (1, 1),
         );
         assert_other("a = {\n\tGER\n}", "a = { GER }", (1, 0));
         assert_other(
@@ -811,9 +867,12 @@ mod tests {
             "a = {\n\tb = c\n\td = e\n}\n",
             // A keyed entry and a bare element.
             "a = {\n\tGER\n\tb = c\n}\n",
-            // A nested block, even a single-line one.
-            "a = {\n\tb = { c = d }\n}\n",
+            // A nested block that couldn't be joined itself, or has no key.
+            "a = {\n\tb = { c = d e = f }\n}\n",
             "a = {\n\t{ 1 2 }\n}\n",
+            // A position with something else, or compared rather than set.
+            "a = {\n\tx = 1\n\ty = 2\n\tz = 3\n}\n",
+            "a = {\n\tx > 1\n\ty = 2\n}\n",
             // Empty blocks.
             "a = {\n}\n",
             "a = {\n\n}\n",
@@ -824,12 +883,53 @@ mod tests {
     }
 
     #[test]
-    fn joins_inner_blocks_but_not_their_parents() {
-        assert_other(
-            "available = {\n\tNOT = {\n\t\thas_war = yes\n\t}\n}\n",
+    fn joins_chains_of_single_entry_blocks() {
+        let src = "available = {\n\tNOT = {\n\t\thas_war = yes\n\t}\n}\n";
+        assert_other(src, "available = { NOT = { has_war = yes } }\n", (1, 0));
+        // When the chain doesn't fit, its inner blocks still join.
+        assert_format(
+            src,
+            FileKind::Other,
+            30,
             "available = {\n\tNOT = { has_war = yes }\n}\n",
             (1, 0),
         );
+        // A chain holding a definition is a definition's parent.
+        assert_unchanged(
+            "ideas = {\n\tcountry = {\n\t\tidea = {\n\t\t\tpicture = x\n\t\t}\n\t}\n}\n",
+            FileKind::Ideas,
+            WIDE,
+        );
+    }
+
+    #[test]
+    fn joins_positions() {
+        assert_other(
+            "continuous_focus_position = {\n\tx = 50\n\ty = 1200\n}\n",
+            "continuous_focus_position = { x = 50 y = 1200 }\n",
+            (1, 0),
+        );
+        assert_other(
+            "position = {\n\ty = 0\n\tx = 2\n}\n",
+            "position = { y = 0 x = 2 }\n",
+            (1, 0),
+        );
+    }
+
+    #[test]
+    fn spaces_entries_on_one_line() {
+        assert_other(
+            "a = {\tb = c\t\td = e  }\nf = g  h = i\n",
+            "a = { b = c d = e }\nf = g h = i\n",
+            (0, 2),
+        );
+        assert_other(
+            "a = {  b = c\n\td = e\t}\n",
+            "a = { b = c\n\td = e }\n",
+            (0, 2),
+        );
+        // Not before a comment, nor where a gap holds a line break.
+        assert_unchanged("a = b    # note\nc = d\n", FileKind::Other, WIDE);
     }
 
     #[test]

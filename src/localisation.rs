@@ -132,6 +132,13 @@ pub fn load(file: &LocFile) -> Vec<Box<str>> {
     tracing::info_span!("keys").in_scope(|| file_keys(&text))
 }
 
+/// The language a file named `name` holds the localisation of, as file
+/// names write it (`english`), if it is a localisation file's name.
+pub fn language(name: &str) -> Option<&'static str> {
+    let index = language_of(name, &Language::ALL)?;
+    Language::ALL.get(index).map(|language| language.as_str())
+}
+
 /// Which of `languages` a file named `name` holds the localisation of: its
 /// name ends with `l_<language>.yml`. Like the game, whatever comes before
 /// is not checked: Kaiserreich names most of its files like

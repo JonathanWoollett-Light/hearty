@@ -12,13 +12,33 @@
 use crate::cst::{self, Block, Document};
 use crate::files::ScriptFile;
 use crate::keys::{self, KeyUse};
+use crate::lint;
 use crate::redundant::{self, Finding};
 use crate::report::{Change, Changes, FileChange};
 use crate::schema::FileKind;
-use crate::{field_order, inline, reflow, sort};
+use crate::walk::Area;
+use crate::{field_order, inline, layout, reflow, sort};
 use std::cmp::Reverse;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Mutex, PoisonError};
+
+/// The formatter rules in the order [`format_doc`] runs them.
+const STEPS: [Step; 9] = [
+    sort_step,
+    split_step,
+    field_order_step,
+    indent_step,
+    inline_step,
+    separators_step,
+    blank_lines_step,
+    reflow_step,
+    whitespace_step,
+];
+
+/// One formatter rule run on `doc`, a script file of kind `kind`: the new
+/// text and its parse (if the rule made one), or `None` if it changes
+/// nothing. It records what it changed in the [`Changes`].
+type Step = fn(&Document<'_>, FileKind, usize, &mut Changes) -> Option<(String, Option<Block>)>;
 
 /// What the formatter rules made of a file.
 #[derive(Debug)]
@@ -36,8 +56,12 @@ pub struct Outcome {
     pub fixed: Option<FileChange>,
     /// What `--format` changed, if the formatted file was written.
     pub formatted: Option<FileChange>,
+    /// What the file defines and refers to, when linting.
+    pub index: crate::index::FileIndex,
     /// The localisation keys the file uses, when linting.
     pub keys: Vec<KeyUse>,
+    /// The findings of the single-file lints, when linting.
+    pub lints: Vec<lint::Finding>,
     /// The redundant fields of the file, when linting.
     pub redundant: Vec<Finding>,
     /// Redundant fields `--fix` left because removing them would delete a
@@ -123,6 +147,8 @@ pub struct WriteFailure {
 )]
 pub struct Settings {
     pub check: bool,
+    /// The colour codes the game knows, for the localisation lints.
+    pub colours: crate::loc_file::Colours,
     pub fix: bool,
     pub format: bool,
     /// Find redundant fields and the localisation keys used.
@@ -131,107 +157,174 @@ pub struct Settings {
     pub max_width: usize,
 }
 
-/// Field order and inline (the formatter rules after sorting) on `doc`,
-/// recording what they change in `changes`. Returns the new text and its
-/// parse (if known), or `None` if neither changes anything.
-fn fields_and_spacing(
-    kind: FileKind,
-    doc: &Document<'_>,
-    max_width: usize,
-    changes: &mut Changes,
-) -> Option<(String, Option<Block>)> {
-    let inline = |doc: &Document<'_>, changes: &mut Changes| {
-        let (text, stats, root) =
-            tracing::info_span!("inline").in_scope(|| inline::apply_doc(doc, kind, max_width))?;
-        changes.add(Change::BlocksJoined, stats.joined);
-        changes.add(Change::SpacingFixed, stats.respaced);
-        Some((text, root))
-    };
-    let Some((text, blocks, root)) =
-        tracing::info_span!("field order").in_scope(|| field_order::apply_doc(doc, kind))
-    else {
-        return inline(doc, changes);
-    };
-    changes.add(Change::FieldsReordered, blocks);
-    let mut reordered = Script::new(text, root);
-    match reordered.with_doc(|doc| inline(doc, changes)).flatten() {
-        Some(inlined) => Some(inlined),
-        None => Some(reordered.into_parts()),
+/// Runs every formatter rule over `doc`, a script file of kind `kind`, in
+/// the order of [`STEPS`], each on the text the one before left. Returns
+/// `None` if the file is formatted already.
+fn format_doc(kind: FileKind, doc: &Document<'_>, max_width: usize) -> Option<Formatted> {
+    let mut changes = Changes::default();
+    let mut current: Option<Script> = None;
+    for step in STEPS {
+        let result = match current.as_mut() {
+            None => step(doc, kind, max_width, &mut changes),
+            Some(script) => script
+                .with_doc(|doc| step(doc, kind, max_width, &mut changes))
+                .flatten(),
+        };
+        if let Some((text, root)) = result {
+            current = Some(Script::new(text, root));
+        }
     }
+    let (text, root) = current?.into_parts();
+    Some(Formatted {
+        changes,
+        root,
+        text,
+    })
 }
 
-/// The formatter rules that rewrite the script itself, steps 1 to 3 of
-/// [`format_doc`], recording what they change in `changes`. Returns the new
-/// text and its parse (if known), or `None` if they change nothing.
-fn script_rules(
-    kind: FileKind,
+/// Step 1: focus files have their focuses sorted within each tree, event
+/// files their events, so chains of events stay together (see [`sort`]).
+fn sort_step(
     doc: &Document<'_>,
-    max_width: usize,
+    kind: FileKind,
+    _max_width: usize,
     changes: &mut Changes,
 ) -> Option<(String, Option<Block>)> {
-    let sorted = match kind {
+    let (text, moved, change) = match kind {
         FileKind::NationalFocus => tracing::info_span!("sort focuses")
             .in_scope(|| sort::focuses(doc))
-            .map(|(text, moved)| (text, moved, Change::FocusesReordered)),
+            .map(|(text, moved)| (text, moved, Change::FocusesReordered))?,
         FileKind::Events => tracing::info_span!("sort events")
             .in_scope(|| sort::events(doc))
-            .map(|(text, moved)| (text, moved, Change::EventsReordered)),
+            .map(|(text, moved)| (text, moved, Change::EventsReordered))?,
         FileKind::Characters
         | FileKind::DecisionCategories
         | FileKind::Decisions
+        | FileKind::DynamicModifiers
         | FileKind::Ideas
+        | FileKind::Localisation
+        | FileKind::MilitaryIndustrialOrganizations
         | FileKind::Other
-        | FileKind::Technologies => None,
-    };
-    let Some((text, moved, change)) = sorted else {
-        return fields_and_spacing(kind, doc, max_width, changes);
+        | FileKind::Technologies => return None,
     };
     if moved > 0 {
         changes.add(change, moved);
     } else {
         changes.add(Change::SeparatorsNormalised, 1);
     }
-    let mut sorted = Script::new(text, None);
-    let rest = sorted
-        .with_doc(|doc| fields_and_spacing(kind, doc, max_width, changes))
-        .flatten();
-    Some(rest.unwrap_or_else(|| sorted.into_parts()))
+    Some((text, None))
 }
 
-/// Runs every formatter rule over `doc`, a script file of kind `kind`:
-/// 1. Focus files: sort focuses within each tree; event files: sort the
-///    events so chains of events stay together (see [`sort`]).
-/// 2. Sort the fields of definition blocks (see [`field_order`]).
-/// 3. Join short blocks onto one line and normalise spacing (see
-///    [`inline`]).
-/// 4. Rewrap prose comments wider than `max_width` (see [`reflow`]).
-///
-/// Returns `None` if the file is formatted already.
-fn format_doc(kind: FileKind, doc: &Document<'_>, max_width: usize) -> Option<Formatted> {
-    let mut changes = Changes::default();
-    let reflow = |doc: &Document<'_>, changes: &mut Changes| {
-        let (text, reflowed) = tracing::info_span!("reflow comments")
-            .in_scope(|| reflow::apply_doc(doc, max_width))?;
-        changes.add(Change::CommentsReflowed, reflowed);
-        Some(text)
-    };
-    // Reflowing makes no parse of its result: only the few files whose
-    // comments it rewraps are parsed again, if a later stage needs it.
-    let (text, root) = match script_rules(kind, doc, max_width, &mut changes) {
-        None => (reflow(doc, &mut changes)?, None),
-        Some((text, root)) => {
-            let mut script = Script::new(text, root);
-            match script.with_doc(|doc| reflow(doc, &mut changes)).flatten() {
-                Some(reflowed) => (reflowed, None),
-                None => script.into_parts(),
-            }
-        }
-    };
-    Some(Formatted {
-        changes,
-        root,
-        text,
-    })
+/// Step 2: definitions written on one line are split, a field to a line
+/// (see [`layout::split_definitions`]).
+fn split_step(
+    doc: &Document<'_>,
+    kind: FileKind,
+    _max_width: usize,
+    changes: &mut Changes,
+) -> Option<(String, Option<Block>)> {
+    let (text, split) = tracing::info_span!("split definitions")
+        .in_scope(|| layout::split_definitions(doc, kind))?;
+    changes.add(Change::DefinitionsSplit, split);
+    Some((text, None))
+}
+
+/// Step 3: the fields of definition blocks are sorted (see
+/// [`field_order`]).
+fn field_order_step(
+    doc: &Document<'_>,
+    kind: FileKind,
+    _max_width: usize,
+    changes: &mut Changes,
+) -> Option<(String, Option<Block>)> {
+    let (text, blocks, root) =
+        tracing::info_span!("field order").in_scope(|| field_order::apply_doc(doc, kind))?;
+    changes.add(Change::FieldsReordered, blocks);
+    Some((text, root))
+}
+
+/// Step 4: lines are indented by brace depth (see [`layout::indent`]).
+/// Before joining, which measures lines as indented.
+fn indent_step(
+    doc: &Document<'_>,
+    _kind: FileKind,
+    _max_width: usize,
+    changes: &mut Changes,
+) -> Option<(String, Option<Block>)> {
+    let (text, lines) = tracing::info_span!("indent").in_scope(|| layout::indent(doc))?;
+    changes.add(Change::LinesIndented, lines);
+    Some((text, None))
+}
+
+/// Step 5: short blocks are joined onto one line and spacing normalised
+/// (see [`inline`]).
+fn inline_step(
+    doc: &Document<'_>,
+    kind: FileKind,
+    max_width: usize,
+    changes: &mut Changes,
+) -> Option<(String, Option<Block>)> {
+    let (text, stats, root) =
+        tracing::info_span!("inline").in_scope(|| inline::apply_doc(doc, kind, max_width))?;
+    changes.add(Change::BlocksJoined, stats.joined);
+    changes.add(Change::SpacingFixed, stats.respaced);
+    Some((text, root))
+}
+
+/// Step 6: one blank line between the decisions of a category and between
+/// technologies (see [`layout::definition_separators`]).
+fn separators_step(
+    doc: &Document<'_>,
+    kind: FileKind,
+    _max_width: usize,
+    changes: &mut Changes,
+) -> Option<(String, Option<Block>)> {
+    let (text, gaps) = tracing::info_span!("definition separators")
+        .in_scope(|| layout::definition_separators(doc, kind))?;
+    changes.add(Change::SeparatorsNormalised, gaps);
+    Some((text, None))
+}
+
+/// Step 7: blank lines that separate nothing are removed (see
+/// [`layout::blank_lines`]).
+fn blank_lines_step(
+    doc: &Document<'_>,
+    _kind: FileKind,
+    _max_width: usize,
+    changes: &mut Changes,
+) -> Option<(String, Option<Block>)> {
+    let (text, lines) = tracing::info_span!("blank lines").in_scope(|| layout::blank_lines(doc))?;
+    changes.add(Change::BlankLinesRemoved, lines);
+    Some((text, None))
+}
+
+/// Step 8: prose comments wider than `max_width` are rewrapped (see
+/// [`reflow`]).
+fn reflow_step(
+    doc: &Document<'_>,
+    _kind: FileKind,
+    max_width: usize,
+    changes: &mut Changes,
+) -> Option<(String, Option<Block>)> {
+    let (text, reflowed) =
+        tracing::info_span!("reflow comments").in_scope(|| reflow::apply_doc(doc, max_width))?;
+    changes.add(Change::CommentsReflowed, reflowed);
+    Some((text, None))
+}
+
+/// Step 9: trailing spaces go, line endings agree, and the file ends with
+/// one line break (see [`layout::whitespace`]).
+fn whitespace_step(
+    doc: &Document<'_>,
+    _kind: FileKind,
+    _max_width: usize,
+    changes: &mut Changes,
+) -> Option<(String, Option<Block>)> {
+    let (text, stats) = tracing::info_span!("whitespace").in_scope(|| layout::whitespace(doc))?;
+    changes.add(Change::TrailingWhitespace, stats.trailing);
+    changes.add(Change::LineEndingsFixed, stats.line_endings);
+    changes.add(Change::FinalNewline, usize::from(stats.final_newline));
+    Some((text, None))
 }
 
 /// [`format_doc`] on `text`: the formatted text (`text` itself if it does
@@ -283,6 +376,9 @@ fn lock<T>(mutex: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
 
 /// Processes one script file (see the module docs).
 pub fn process(file: &ScriptFile, settings: Settings) -> Outcome {
+    if file.kind == FileKind::Localisation {
+        return crate::loc_file::process(file, settings);
+    }
     let mut outcome = Outcome::default();
     let Some(text) =
         tracing::info_span!("read").in_scope(|| std::fs::read_to_string(&file.path).ok())
@@ -321,6 +417,29 @@ pub fn process(file: &ScriptFile, settings: Settings) -> Outcome {
             }
         }
         disk_findings = Some(findings);
+        let area = Area::of(&file.relative, file.kind);
+        let current = rewritten.as_ref().map_or(&disk.text, |script| &script.text);
+        if let Some((after, counts)) =
+            tracing::info_span!("lint fix").in_scope(|| lint::fix_text(current, area))
+        {
+            let mut changes = outcome
+                .fixed
+                .take()
+                .map(|change| change.changes)
+                .unwrap_or_default();
+            for (fixed_lint, count) in counts {
+                changes.add(Change::Fixed(fixed_lint), count);
+            }
+            outcome.fixed = Some(FileChange::new(
+                file.relative.clone(),
+                &disk.text,
+                &after,
+                changes,
+            ));
+            rewritten = Some(Script::new(after, None));
+            // The redundant fields found were those of the text before.
+            disk_findings = None;
+        }
     }
 
     if settings.format {
@@ -388,28 +507,44 @@ pub fn process(file: &ScriptFile, settings: Settings) -> Outcome {
 
     if settings.lint {
         let _span = tracing::info_span!("lint").entered();
-        let uses_keys = keys::uses_keys(file.kind);
+        let area = Area::of(&file.relative, file.kind);
+        let uses_keys = keys::uses_keys(area);
         let linted = disk.with_doc(|doc| {
             let findings = disk_findings.take().unwrap_or_else(|| {
                 tracing::info_span!("redundant find")
                     .in_scope(|| redundant::find_doc(doc, file.kind))
             });
             let keys = if uses_keys {
-                tracing::info_span!("keys").in_scope(|| keys::from_doc(doc, file.kind))
+                tracing::info_span!("keys").in_scope(|| keys::from_doc(doc, area))
             } else {
                 Vec::new()
             };
-            (findings, keys)
+            let lints = tracing::info_span!("lints").in_scope(|| lint::check(doc, area));
+            let index = tracing::info_span!("index").in_scope(|| crate::index::of(doc, area));
+            (findings, keys, lints, index)
         });
-        if let Some((findings, keys)) = linted {
+        if let Some((findings, keys, lints, index)) = linted {
             outcome.redundant = findings;
             outcome.keys = keys;
-        } else if uses_keys {
-            outcome.keys =
-                tracing::info_span!("keys").in_scope(|| keys::from_jomini(&disk.text, file.kind));
+            outcome.lints = lints;
+            outcome.index = index;
+        } else {
+            (outcome.keys, outcome.index) = lint_unparsable(&disk.text, area);
         }
     }
     outcome
+}
+
+/// The localisation keys and the index of `text`, a script file of `area`
+/// that doesn't parse.
+fn lint_unparsable(text: &str, area: Area) -> (Vec<KeyUse>, crate::index::FileIndex) {
+    let keys = if keys::uses_keys(area) {
+        tracing::info_span!("keys").in_scope(|| keys::from_jomini(text, area))
+    } else {
+        Vec::new()
+    };
+    let index = tracing::info_span!("index").in_scope(|| crate::index::of_unparsable(text, area));
+    (keys, index)
 }
 
 /// Runs `work` on every index of `sizes` (the sizes of the files to work
@@ -466,6 +601,7 @@ mod tests {
 
     const EVERYTHING: Settings = Settings {
         check: true,
+        colours: crate::loc_file::Colours::VANILLA,
         fix: true,
         format: true,
         lint: true,
@@ -708,6 +844,79 @@ mod tests {
             changes
                 .iter()
                 .any(|(change, _)| change == Change::FieldsReordered)
+        );
+    }
+
+    /// For each `;`-separated root in `HEARTY_CORPUS`, formats every script
+    /// file and checks that the result parses and that formatting it again
+    /// changes nothing: the rules, run in order, settle in one run.
+    ///
+    /// Run with `cargo test --release pipeline::tests::corpus -- --ignored
+    /// --nocapture`.
+    #[test]
+    #[ignore = "needs HEARTY_CORPUS=<root>;<root>;... pointing at HOI4 / mod directories"]
+    #[expect(clippy::print_stdout, reason = "a corpus survey prints what it finds")]
+    fn corpus_formatting_settles_in_one_run() {
+        use rayon::prelude::*;
+        let Ok(roots) = std::env::var("HEARTY_CORPUS") else {
+            println!("HEARTY_CORPUS is not set; nothing to check");
+            return;
+        };
+        let mut failures = Vec::new();
+        for root in roots
+            .split(';')
+            .map(str::trim)
+            .filter(|root| !root.is_empty())
+        {
+            let root = Path::new(root);
+            let mut files = Vec::new();
+            for dir in ["common", "events", "history"] {
+                for entry in walkdir::WalkDir::new(root.join(dir))
+                    .into_iter()
+                    .filter_map(Result::ok)
+                {
+                    let path = entry.into_path();
+                    if let Some(kind) = path
+                        .strip_prefix(root)
+                        .ok()
+                        .and_then(crate::schema::file_kind)
+                    {
+                        files.push((path, kind));
+                    }
+                }
+            }
+            let results: Vec<(PathBuf, bool, Option<String>)> = files
+                .par_iter()
+                .filter_map(|(path, kind)| {
+                    let text = std::fs::read_to_string(path).ok()?;
+                    crate::cst::parse(&text).ok()?;
+                    let (once, _) = format_text(*kind, &text, 100);
+                    let problem = if crate::cst::parse(&once).is_err() {
+                        Some("the formatted file doesn't parse".to_owned())
+                    } else {
+                        let (twice, changes) = format_text(*kind, &once, 100);
+                        (twice != once).then(|| format!("a second run changes it: {changes:?}"))
+                    };
+                    Some((path.clone(), once != text, problem))
+                })
+                .collect();
+            let changed = results.iter().filter(|(_, changed, _)| *changed).count();
+            println!(
+                "{}: {} files, {changed} changed",
+                root.display(),
+                results.len()
+            );
+            failures.extend(results.into_iter().filter_map(|(path, _, problem)| {
+                problem.map(|problem| format!("{}: {problem}", path.display()))
+            }));
+        }
+        for failure in failures.iter().take(30) {
+            println!("FAILURE {failure}");
+        }
+        assert!(
+            failures.is_empty(),
+            "{} failures; see the report above",
+            failures.len()
         );
     }
 }

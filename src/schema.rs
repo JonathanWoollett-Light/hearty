@@ -134,6 +134,13 @@ pub const REDUNDANT_RULES: &[RedundantRule] = &[
         repeatable: false,
         value: Redundant::OwnName,
     },
+    RedundantRule {
+        explanation: "a hidden event shows no picture",
+        key: "picture",
+        kinds: &[BlockKind::Event],
+        repeatable: false,
+        value: Redundant::AnyWhen(&[("hidden", "yes")]),
+    },
     // --- Trigger blocks equivalent to omitting them ------------------------
     RedundantRule {
         explanation: "`allowed_civil_war` is already never true when omitted",
@@ -249,6 +256,13 @@ pub const REDUNDANT_RULES: &[RedundantRule] = &[
         repeatable: false,
         value: Redundant::Block(&[("always", "no")]),
     },
+    RedundantRule {
+        explanation: "a dynamic modifier with no `enable` is always enabled",
+        key: "enable",
+        kinds: &[BlockKind::DynamicModifier],
+        repeatable: false,
+        value: Redundant::Block(&[("always", "yes")]),
+    },
     // --- Blocks that do nothing ---------------------------------------------
     RedundantRule {
         explanation: "an empty `mutually_exclusive` excludes nothing",
@@ -324,6 +338,8 @@ pub enum BlockKind {
     Decision,
     /// `<category>` in `common/decisions/categories/*.txt`.
     DecisionCategory,
+    /// `<modifier>` in `common/dynamic_modifiers/*.txt`.
+    DynamicModifier,
     /// A top-level event (`country_event`, `news_event`, ...).
     Event,
     /// `<event> > desc` / `<event> > title` written as `{ text = .. trigger = {..} }`.
@@ -334,13 +350,21 @@ pub enum BlockKind {
     FieldMarshal,
     /// `focus_tree > focus`, and top-level `shared_focus` / `joint_focus`.
     Focus,
+    /// `focus_tree > inlay_window`.
+    FocusInlayWindow,
     /// `<focus> > offset`.
     FocusOffset,
+    /// `focus_tree > shortcut`.
+    FocusShortcut,
     /// Top-level `focus_tree` (its own fields; `focus` children are sorted
     /// separately and deliberately unlisted).
     FocusTree,
     /// `ideas > <category> > <idea>`.
     Idea,
+    /// `<organization>` in `common/military_industrial_organization/organizations/*.txt`.
+    MilitaryIndustrialOrganization,
+    /// `<organization> > trait`.
+    MilitaryIndustrialOrganizationTrait,
     /// `characters > <character> > navy_leader`.
     NavyLeader,
     /// `characters > <character> > scientist`.
@@ -355,21 +379,26 @@ pub enum BlockKind {
 
 impl BlockKind {
     /// Every kind, in declaration order.
-    pub const ALL: [Self; 19] = [
+    pub const ALL: [Self; 24] = [
         Self::Advisor,
         Self::Character,
         Self::CorpsCommander,
         Self::CountryLeader,
         Self::Decision,
         Self::DecisionCategory,
+        Self::DynamicModifier,
         Self::Event,
         Self::EventDesc,
         Self::EventOption,
         Self::FieldMarshal,
         Self::Focus,
+        Self::FocusInlayWindow,
         Self::FocusOffset,
+        Self::FocusShortcut,
         Self::FocusTree,
         Self::Idea,
+        Self::MilitaryIndustrialOrganization,
+        Self::MilitaryIndustrialOrganizationTrait,
         Self::NavyLeader,
         Self::Scientist,
         Self::Technology,
@@ -477,6 +506,9 @@ impl BlockKind {
                 "visibility_type",
                 "on_map_area",
             ],
+            // Its fields are mostly modifiers, in no set order, and
+            // the corpus agrees on no order for the rest.
+            Self::DynamicModifier => &[],
             Self::Event => &[
                 "id",
                 "title",
@@ -527,7 +559,9 @@ impl BlockKind {
                 "completion_reward_joint_originator",
                 "completion_reward_joint_member",
             ],
+            Self::FocusInlayWindow => &["id", "position", "override_position"],
             Self::FocusOffset => &["x", "y", "trigger"],
+            Self::FocusShortcut => &["name", "target", "scroll_wheel_factor", "trigger"],
             Self::FocusTree => &[
                 "id",
                 "country",
@@ -539,6 +573,40 @@ impl BlockKind {
                 "inlay_window",
                 "alternate_icon_set",
                 "shared_focus",
+            ],
+            Self::MilitaryIndustrialOrganization => &[
+                "name",
+                "include",
+                "icon",
+                "allowed",
+                "visible",
+                "available",
+                "equipment_type",
+                "research_categories",
+                "tree_header_text",
+                "initial_trait",
+                "override_trait",
+                "add_trait",
+                "trait",
+            ],
+            Self::MilitaryIndustrialOrganizationTrait => &[
+                "token",
+                "name",
+                "icon",
+                "special_trait_background",
+                "position",
+                "relative_position_id",
+                "all_parents",
+                "any_parent",
+                "mutually_exclusive",
+                "visible",
+                "available",
+                "limit_to_equipment_type",
+                "equipment_bonus",
+                "production_bonus",
+                "organization_modifier",
+                "on_complete",
+                "ai_will_do",
             ],
             Self::Idea => &[
                 "name",
@@ -627,10 +695,17 @@ pub enum FileKind {
     DecisionCategories,
     /// `common/decisions/*.txt`.
     Decisions,
+    /// `common/dynamic_modifiers/*.txt`.
+    DynamicModifiers,
     /// `events/*.txt`.
     Events,
     /// `common/ideas/*.txt`.
     Ideas,
+    /// `localisation/**/*l_<language>.yml`: not script, but formatted and
+    /// linted with it (see [`crate::loc_file`]).
+    Localisation,
+    /// `common/military_industrial_organization/organizations/*.txt`.
+    MilitaryIndustrialOrganizations,
     /// `common/national_focus/*.txt`.
     NationalFocus,
     /// Any other `*.txt` under `common/`, `events/` or `history/`.
@@ -642,6 +717,9 @@ pub enum FileKind {
 /// A value that has no effect for a given field.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum Redundant {
+    /// Any value, in a block that also holds each of these `key = value`
+    /// pairs once (e.g. an event's `picture` when it is `hidden = yes`).
+    AnyWhen(&'static [(&'static str, &'static str)]),
     /// A block holding exactly these `key = value` pairs, in any order.
     /// Values compare numerically when both sides are numbers, otherwise
     /// ASCII case-insensitively.
@@ -686,6 +764,9 @@ pub fn block_kind(file: FileKind, path: &[&str]) -> Option<BlockKind> {
         }
         (FileKind::DecisionCategories, [_]) => Some(BlockKind::DecisionCategory),
         (FileKind::Decisions, [_, _]) => Some(BlockKind::Decision),
+        (FileKind::DynamicModifiers, [modifier]) if !modifier.starts_with('@') => {
+            Some(BlockKind::DynamicModifier)
+        }
         (FileKind::Events, [event]) if EVENT_TYPES.contains(event) => Some(BlockKind::Event),
         (FileKind::Events, [event, "option"]) if EVENT_TYPES.contains(event) => {
             Some(BlockKind::EventOption)
@@ -701,6 +782,20 @@ pub fn block_kind(file: FileKind, path: &[&str]) -> Option<BlockKind> {
         }
         (FileKind::NationalFocus, ["focus_tree", "focus", "offset"]) => {
             Some(BlockKind::FocusOffset)
+        }
+        (FileKind::NationalFocus, ["focus_tree", "inlay_window"]) => {
+            Some(BlockKind::FocusInlayWindow)
+        }
+        (FileKind::NationalFocus, ["focus_tree", "shortcut"]) => Some(BlockKind::FocusShortcut),
+        (FileKind::MilitaryIndustrialOrganizations, [organization])
+            if !organization.starts_with('@') =>
+        {
+            Some(BlockKind::MilitaryIndustrialOrganization)
+        }
+        (FileKind::MilitaryIndustrialOrganizations, [organization, "trait"])
+            if !organization.starts_with('@') =>
+        {
+            Some(BlockKind::MilitaryIndustrialOrganizationTrait)
         }
         (FileKind::NationalFocus, [root, "offset"]) if ROOT_FOCUS_KEYS.contains(root) => {
             Some(BlockKind::FocusOffset)
@@ -743,7 +838,13 @@ pub fn file_kind(relative: &Path) -> Option<FileKind> {
         ["common", "characters"] => Some(FileKind::Characters),
         ["common", "decisions", "categories"] => Some(FileKind::DecisionCategories),
         ["common", "decisions"] => Some(FileKind::Decisions),
+        ["common", "dynamic_modifiers"] => Some(FileKind::DynamicModifiers),
         ["common", "ideas"] => Some(FileKind::Ideas),
+        [
+            "common",
+            "military_industrial_organization",
+            "organizations",
+        ] => Some(FileKind::MilitaryIndustrialOrganizations),
         ["common", "national_focus"] => Some(FileKind::NationalFocus),
         ["common", "technologies"] => Some(FileKind::Technologies),
         ["events"] => Some(FileKind::Events),

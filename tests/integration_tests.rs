@@ -20,9 +20,9 @@ use base64::prelude::*;
 use serde_json::{Value, json};
 
 #[cfg(windows)]
-const HASH: &str = "SDPQEdSrbAqnTERExVNhfB4hBcOpVbaC2gMgBrDmfwE=";
+const HASH: &str = "EjTSGsl5/a6EUH9Fujy68jKC8NkKjuGb2boZk9JvvrA=";
 #[cfg(not(windows))]
-const HASH: &str = "13uqw3XrAxxoOWM/OGVkKf/b11xpJQWEj6oahOgx3RI=";
+const HASH: &str = "4u5DFEGjJiQ4t1J/D3umdmnewQSUDindnx8H18UB1Aw=";
 
 const BINARY: &str = env!("CARGO_BIN_EXE_hearty");
 
@@ -486,16 +486,17 @@ fn test_fmt_rules_and_report() {
     let focuses = read(&to, "common/national_focus/bulgaria.txt");
     assert!(focuses.contains("x = -1"), "{focuses}");
 
-    assert!(stdout.contains("Formatted 20 files:"), "{stdout}");
+    assert!(stdout.contains("Formatted 21 files:"), "{stdout}");
     assert!(stdout.contains("common/decisions/malta.txt"), "{stdout}");
     assert!(
-        stdout.contains("20 files changed, 190 insertions(+), 220 deletions(-)"),
+        stdout.contains("21 files changed, 252 insertions(+), 284 deletions(-)"),
         "{stdout}"
     );
     assert!(
         stdout.contains(
-            "Changes: 20 blocks joined onto one line, 3 comments reflowed, 13 events moved, 39 \
-             blocks with reordered fields, 9 focuses moved, 1 blank-line fix, 10 spacing fixes"
+            "Changes: 21 blocks joined onto one line, 1 byte order mark fixed, 3 comments reflowed, 1 \
+             definition split over lines, 13 events moved, 39 blocks with reordered fields, 1 final line break fixed, 9 \
+             focuses moved, 87 lines re-indented, 1 blank-line fix, 10 spacing fixes"
         ),
         "{stdout}"
     );
@@ -802,9 +803,9 @@ fn test_fmt_max_width() {
     // A narrower limit joins fewer blocks than the default of 100, and
     // rewraps more comments.
     assert!(
-        result
-            .stdout
-            .contains("Changes: 5 blocks joined onto one line, 20 comments reflowed"),
+        result.stdout.contains(
+            "Changes: 6 blocks joined onto one line, 1 byte order mark fixed, 20 comments reflowed"
+        ),
         "{result}"
     );
     let decisions = read(&to, "common/decisions/hearty_decisions.txt");
@@ -826,7 +827,7 @@ fn test_check() {
     let result = run(&to, &["--check"]);
     assert!(!result.status.success(), "{result}");
     assert!(
-        result.stdout.contains("20 files would be reformatted:"),
+        result.stdout.contains("21 files would be reformatted:"),
         "{result}"
     );
     assert!(result.stdout.contains("events/germany.txt"), "{result}");
@@ -872,11 +873,11 @@ fn test_fix() {
         "{stdout}"
     );
     assert!(
-        stdout.contains("8 files changed, 1 insertion(+), 60 deletions(-)"),
+        stdout.contains("8 files changed, 2 insertions(+), 61 deletions(-)"),
         "{stdout}"
     );
     assert!(
-        stdout.contains("Changes: 56 redundant fields removed"),
+        stdout.contains("Changes: 1 block shortened, 56 redundant fields removed"),
         "{stdout}"
     );
 
@@ -1115,7 +1116,7 @@ fn test_fmt_unwritable_file() {
     // Neither fixed nor formatted, but counted after the files that were;
     // the check sees it unchanged.
     assert!(result.stdout.contains("Fixed 7 files:"), "{result}");
-    assert!(result.stdout.contains("Formatted 19 files:"), "{result}");
+    assert!(result.stdout.contains("Formatted 20 files:"), "{result}");
     let (written, checked) = result
         .stdout
         .split_once("1 file would be reformatted:")
@@ -1211,10 +1212,10 @@ fn test_lint_default() {
     let Run { stderr, stdout, .. } = &result;
 
     assert!(!result.status.success(), "{result}");
-    assert!(stderr.contains("lint found 65 problem(s)"), "{result}");
+    assert!(stderr.contains("lint found 72 problem(s)"), "{result}");
     assert!(!stdout.contains("Format"), "{result}");
     assert!(
-        stdout.contains("\nFound 7/76 missing localisations.\n"),
+        stdout.contains("\nFound 10/81 missing localisations.\n"),
         "{result}"
     );
     assert!(
@@ -1236,11 +1237,14 @@ fn test_lint_default() {
     );
     assert!(!stderr.contains("\"replace_path\""), "{result}");
 
-    // Missing keys from events, focuses and (not here) technologies; fewer
-    // than 10, so all are shown.
+    // Missing keys from events, focuses, ideas (an idea's `name` in place of
+    // its own) and (not here) technologies; 10, so all are shown.
     for key in [
+        "HRT_idea",
+        "HRT_named_idea_name",
         "HRT_odd_a",
         "HRT_odd_b",
+        "HRT_other_picture",
         "cycle.1.a",
         "cycle.2.a",
         "spacing.4.a",
@@ -1395,14 +1399,14 @@ fn test_lint_default_path_and_odd_names() {
         assert!(
             result.stdout.contains(
                 "
-Found 7/76 missing localisations.
+Found 10/81 missing localisations.
 "
             ),
             "{args:?}
 {result}"
         );
         assert!(
-            result.stderr.contains("lint found 65 problem(s)"),
+            result.stderr.contains("lint found 72 problem(s)"),
             "{args:?}
 {result}"
         );
@@ -1428,12 +1432,12 @@ fn test_lint_all_languages() {
     assert!(
         result
             .stdout
-            .contains("\nFound 76/76 missing localisations.\n"),
+            .contains("\nFound 81/81 missing localisations.\n"),
         "{result}"
     );
     assert!(
         result.stderr.contains(
-            "\"HRT_odd_b\" not localised in: braz_por, simp_chinese, english, french, german, \
+            "\"HRT_idea\" not localised in: braz_por, simp_chinese, english, french, german, \
              japanese, korean, polish, russian, spanish."
         ),
         "{result}"
@@ -1445,11 +1449,11 @@ fn test_lint_all_languages() {
         "{result}"
     );
     assert!(
-        result.stderr.contains("\u{22ee} (66 more not shown)"),
+        result.stderr.contains("\u{22ee} (71 more not shown)"),
         "{result}"
     );
     assert!(
-        result.stderr.contains("lint found 134 problem(s)"),
+        result.stderr.contains("lint found 143 problem(s)"),
         "{result}"
     );
     for key in ["nested.1", "chains.3.d_war", "latin.1"] {
@@ -1475,7 +1479,7 @@ fn test_lint_languages() {
     assert!(
         result
             .stdout
-            .contains("\nFound 75/76 missing localisations.\n"),
+            .contains("\nFound 80/81 missing localisations.\n"),
         "{result}"
     );
     assert!(
@@ -1581,14 +1585,28 @@ fn test_all_actions() {
     };
     let order = [
         position("Fixed 8 files:"),
-        position("Formatted 20 files:"),
+        position("Formatted 21 files:"),
         position("Formatting check passed: no files would change."),
-        position("Found 7/76 missing localisations."),
+        position("Found 10/81 missing localisations."),
         position("Found 2 redundant fields (0 fixable with --fix)."),
     ];
     assert!(order.is_sorted(), "{result}");
+    // Formatting sorted every focus tree but the cycle's, whose focus placed
+    // relative to a later one is still reported.
     assert!(
-        result.stderr.contains("lint found 9 problem(s)"),
+        result
+            .stdout
+            .contains("Found 1 script problems (0 fixable with --fix)."),
+        "{result}"
+    );
+    assert!(
+        result
+            .stdout
+            .contains("Found 0 problems in localisation files."),
+        "{result}"
+    );
+    assert!(
+        result.stderr.contains("lint found 13 problem(s)"),
         "{result}"
     );
 }
@@ -1870,13 +1888,11 @@ fn test_lint_base_game_localisation() {
     // Without the game, the keys it defines are missing.
     let result = lint_with_game(&[], None);
     assert!(
-        result
-            .stdout
-            .contains("The base game's localisation was not read"),
+        result.stdout.contains("The base game was not read"),
         "{result}"
     );
     assert!(
-        result.stdout.contains("Found 7/76 missing localisations."),
+        result.stdout.contains("Found 10/81 missing localisations."),
         "{result}"
     );
     assert!(
@@ -1894,7 +1910,7 @@ fn test_lint_base_game_localisation() {
         "{result}"
     );
     assert!(
-        result.stdout.contains("Found 4/76 missing localisations."),
+        result.stdout.contains("Found 7/81 missing localisations."),
         "{result}"
     );
     assert!(!result.stderr.contains("\"cycle.1.a\""), "{result}");
@@ -1932,7 +1948,7 @@ fn test_lint_base_game_localisation() {
         "{result}"
     );
     assert!(
-        result.stdout.contains("Found 6/76 missing localisations."),
+        result.stdout.contains("Found 9/81 missing localisations."),
         "{result}"
     );
     assert!(

@@ -51,6 +51,22 @@ pub fn scripts(root: &Path, span: &tracing::Span) -> Vec<ScriptFile> {
     files
 }
 
+/// The mod's localisation files of every language (see
+/// [`crate::localisation::files`]), to format and lint with its scripts,
+/// sorted by relative path. `span` is the parent of the spans timing the
+/// walk.
+pub fn localisation(root: &Path, span: &tracing::Span) -> Vec<ScriptFile> {
+    crate::localisation::files(root, &crate::Language::ALL, span)
+        .into_iter()
+        .map(|file| ScriptFile {
+            kind: FileKind::Localisation,
+            path: file.path,
+            relative: file.relative,
+            size: file.size,
+        })
+        .collect()
+}
+
 /// Every entry under `dir` that is not a directory, in no particular order,
 /// skipping what cannot be read (a missing `dir`, an unreadable
 /// subdirectory). Symbolic links are not followed. The subdirectories of

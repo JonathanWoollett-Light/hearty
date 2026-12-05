@@ -8,22 +8,40 @@ use std::path::{MAIN_SEPARATOR, Path, PathBuf};
 /// A kind of change a formatter rule or fix makes.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum Change {
+    /// Blank lines that separated nothing removed.
+    BlankLinesRemoved,
     /// Multi-line blocks joined onto one line.
     BlocksJoined,
+    /// A localisation file given exactly one byte order mark.
+    ByteOrderMark,
     /// Paragraphs of prose comments rewrapped to fit the line width.
     CommentsReflowed,
+    /// Definitions written on one line split, a field to a line.
+    DefinitionsSplit,
     /// Top-level events moved by the event sorter.
     EventsReordered,
     /// Definition blocks whose fields were sorted.
     FieldsReordered,
+    /// The file's end given exactly one line break.
+    FinalNewline,
+    /// Findings of a lint fixed by `--fix`.
+    Fixed(crate::lint::Lint),
     /// Focuses moved by the focus sorter.
     FocusesReordered,
+    /// Line breaks of the minority kind rewritten.
+    LineEndingsFixed,
+    /// Lines re-indented by brace depth.
+    LinesIndented,
+    /// Lines of a localisation file re-indented or re-spaced.
+    LocalisationLaidOut,
     /// Redundant fields removed by `--fix`.
     RedundantRemoved,
-    /// Blank-line separators between focuses/events normalised.
+    /// Blank-line separators between definitions normalised.
     SeparatorsNormalised,
-    /// Operators or single-line blocks re-spaced.
+    /// Operators, entries or single-line blocks re-spaced.
     SpacingFixed,
+    /// Lines whose trailing spaces and tabs were removed.
+    TrailingWhitespace,
 }
 
 impl Change {
@@ -31,17 +49,37 @@ impl Change {
     /// `1 spacing fix`.
     pub fn describe(self, count: usize) -> String {
         let (singular, plural) = match self {
+            Self::Fixed(lint) => return lint.describe_fixes(count),
+            Self::BlankLinesRemoved => ("blank line removed", "blank lines removed"),
             Self::BlocksJoined => ("block joined onto one line", "blocks joined onto one line"),
+            Self::ByteOrderMark => ("byte order mark fixed", "byte order marks fixed"),
             Self::CommentsReflowed => ("comment reflowed", "comments reflowed"),
+            Self::DefinitionsSplit => (
+                "definition split over lines",
+                "definitions split over lines",
+            ),
             Self::EventsReordered => ("event moved", "events moved"),
             Self::FieldsReordered => (
                 "block with reordered fields",
                 "blocks with reordered fields",
             ),
+            Self::FinalNewline => ("final line break fixed", "final line breaks fixed"),
             Self::FocusesReordered => ("focus moved", "focuses moved"),
+            Self::LineEndingsFixed => (
+                "line ending made consistent",
+                "line endings made consistent",
+            ),
+            Self::LinesIndented => ("line re-indented", "lines re-indented"),
+            Self::LocalisationLaidOut => {
+                ("localisation line laid out", "localisation lines laid out")
+            }
             Self::RedundantRemoved => ("redundant field removed", "redundant fields removed"),
             Self::SeparatorsNormalised => ("blank-line fix", "blank-line fixes"),
             Self::SpacingFixed => ("spacing fix", "spacing fixes"),
+            Self::TrailingWhitespace => (
+                "line with trailing whitespace trimmed",
+                "lines with trailing whitespace trimmed",
+            ),
         };
         counted(count, singular, plural)
     }
