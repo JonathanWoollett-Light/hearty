@@ -665,6 +665,7 @@
     } else if (empty) {
       empty.remove();
     }
+    syncContents();
     if (updateUrl) {
       const params = new URLSearchParams();
       if (search.value.trim()) params.set("q", search.value.trim());
@@ -741,6 +742,113 @@
     expandButton.dataset.open = String(open);
   }
 
+  /* ---- Contents --------------------------------------------------------------------- */
+
+  // The sidebar's entries in the page's order, each with its link, its list item and the
+  // element it leads to.
+  const toc = $("#toc");
+  const tocEntries = [];
+  let tocCurrent = null;
+  let tocFrame = 0;
+
+  // The page's headings: its sections, and in them the groups of rules (those whose heading
+  // is hidden too) and the options' subsections.
+  function renderContents() {
+    const link = (id, label, className) =>
+      "<a" +
+      (className ? ' class="' + className + '"' : "") +
+      ' href="#' +
+      escapeHtml(id) +
+      '">' +
+      label +
+      "</a>";
+    const list = (entries) => "<ol>" + entries.map((entry) => "<li>" + entry + "</li>").join("") + "</ol>";
+    const part = (id, name, entries) =>
+      '<li class="toc-part">' + link(id, escapeHtml(name), "toc-heading") + list(entries) + "</li>";
+    const ruleGroups = (category) =>
+      DATA.groups
+        .filter((group) => group.category === category)
+        .map((group) => link("group-" + group.id, escapeHtml(group.name)));
+    toc.querySelector(".toc-list").innerHTML =
+      '<li class="toc-part">' +
+      link("overview", "Overview") +
+      "</li>" +
+      part("lints", "Lints", ruleGroups("lint")) +
+      part("formatting", "Formatting", ruleGroups("format")) +
+      part("options", "Options", [
+        link("environment", "Environment variables"),
+        link("usage", "<code>hearty --help</code>"),
+      ]);
+    for (const anchor of toc.querySelectorAll("a")) {
+      tocEntries.push({
+        link: anchor,
+        item: anchor.parentElement,
+        target: document.getElementById(anchor.getAttribute("href").slice(1)),
+      });
+    }
+    toc.hidden = false;
+    // A link to where the page already is scrolls there again, which changes no hash.
+    toc.addEventListener("click", (event) => {
+      const anchor = event.target.closest("a");
+      if (!anchor) return;
+      const id = anchor.getAttribute("href").slice(1);
+      if (id === hashId()) {
+        event.preventDefault();
+        reveal(id);
+      }
+    });
+  }
+
+  // Lists only what the filters and search leave on the page.
+  function syncContents() {
+    for (const entry of tocEntries) entry.item.hidden = Boolean(entry.target.closest("[hidden]"));
+    scheduleMarkContents();
+  }
+
+  const scheduleMarkContents = () => {
+    if (!tocFrame) tocFrame = requestAnimationFrame(markContents);
+  };
+
+  // Marks the entry scrolled to: the last to start above a line just below the toolbar (as
+  // a link leaves it), or, scrolled to the end, the last in view.
+  function markContents() {
+    tocFrame = 0;
+    if (!toc.offsetWidth) return;
+    const shown = tocEntries.filter((entry) => !entry.item.closest("[hidden]"));
+    const scrolled = window.scrollY;
+    const atEnd = scrolled > 0 && scrolled + window.innerHeight >= root.scrollHeight - 2;
+    const line = atEnd ? window.innerHeight : toolbar.offsetHeight + 16;
+    let current = shown[0] || null;
+    for (const entry of shown) {
+      if (entry.target.getBoundingClientRect().top < line) current = entry;
+    }
+    if (current !== tocCurrent) {
+      if (tocCurrent) tocCurrent.link.removeAttribute("aria-current");
+      tocCurrent = current;
+      if (current) current.link.setAttribute("aria-current", "location");
+    }
+    if (current) centreContents(current.link);
+  }
+
+  // Where the sidebar was last scrolled to, to centre an entry.
+  let tocScrolledTo = null;
+  const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+
+  // Scrolls the sidebar, when taller than the screen, to put `link` in its middle (as near
+  // as its ends allow). Only when that place moves: a mark changing, filters or the window
+  // resizing, not scrolling alone, so a wheel scrolling the sidebar isn't undone at once.
+  function centreContents(link) {
+    // The sidebar, sticky, is its links' offset parent: their offsets are within what it
+    // scrolls, whatever it has scrolled to so far.
+    const end = toc.scrollHeight - toc.clientHeight;
+    const top = Math.round(link.offsetTop + link.offsetHeight / 2 - toc.clientHeight / 2);
+    const clamped = Math.max(0, Math.min(end, top));
+    if (clamped === tocScrolledTo) return;
+    const smooth = tocScrolledTo !== null && !reducedMotion.matches;
+    tocScrolledTo = clamped;
+    toc.scrollTo({ top: clamped, behavior: smooth ? "smooth" : "auto" });
+  }
+
   /* ---- Start ------------------------------------------------------------------------ */
 
   renderConstants();
@@ -748,6 +856,7 @@
   renderGroups("lint", $("#lint-groups"));
   renderGroups("format", $("#format-groups"));
   renderOptions();
+  renderContents();
   renderFilters();
   readUrl();
   applyFilters(false);
@@ -769,7 +878,13 @@
     }
   });
   syncToolbarHeight();
-  if ("ResizeObserver" in window) new ResizeObserver(syncToolbarHeight).observe(toolbar);
+  if ("ResizeObserver" in window) {
+    new ResizeObserver(syncToolbarHeight).observe(toolbar);
+    // Rules opening and closing move what follows them.
+    new ResizeObserver(scheduleMarkContents).observe($("#main"));
+  }
+  window.addEventListener("scroll", scheduleMarkContents, { passive: true });
+  window.addEventListener("resize", scheduleMarkContents);
   window.addEventListener("hashchange", () => reveal(hashId()));
   if (location.hash) reveal(hashId());
 })();

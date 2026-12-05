@@ -971,6 +971,109 @@ main:focus {
   max-width: 50rem;
 }
 
+/* ---- Contents ------------------------------------------------------------------------ */
+
+/* A sidebar in the space left of the page, on screens wide enough to have one: app.js
+   fills it and marks what has been scrolled to, with its group and section. Below the
+   sticky toolbar it stays put; when taller than the screen, app.js scrolls it to keep the
+   mark in its middle, and it has no scrollbar (a wheel still scrolls it). */
+.toc {
+  display: none;
+}
+
+@media (min-width: 88rem) {
+  /* The page keeps its centre, under the toolbar's; the sidebar takes the left column. */
+  .layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 62rem) minmax(0, 1fr);
+  }
+
+  .layout > main {
+    grid-column: 2;
+    grid-row: 1;
+    margin: 0;
+  }
+
+  .toc:not([hidden]) {
+    display: block;
+    grid-column: 1;
+    grid-row: 1;
+    align-self: start;
+    /* Centred between the window's edge and the page's text (inside its 1rem of padding):
+       the margin on the left moves the centre half of it right. */
+    justify-self: center;
+    position: sticky;
+    top: calc(var(--toolbar-height, 6rem) + 4rem);
+    width: min(15rem, 100% - 3rem);
+    max-height: calc(100vh - var(--toolbar-height, 6rem) - 8rem);
+    margin: 4rem 0 0 1rem;
+    padding: 0 0.25rem;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: none;
+    font-size: 0.85rem;
+    line-height: 1.4;
+  }
+
+  .toc::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+.toc-title {
+  margin: 0 0 0.35rem;
+  padding: 0;
+  border: 0;
+  font-size: 1em;
+}
+
+.toc ol {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.toc-part {
+  padding: 0.45rem 0;
+}
+
+/* A line between parts, not above the first the filters leave. */
+.toc-part:not([hidden]) ~ .toc-part {
+  border-top: 1px solid var(--border);
+}
+
+.toc a {
+  display: block;
+  padding: 0.2rem 0;
+  color: var(--muted);
+  text-decoration: none;
+}
+
+.toc a:hover {
+  color: var(--text);
+}
+
+.toc .toc-heading {
+  color: var(--text);
+  font-size: 0.95em;
+  font-weight: 600;
+}
+
+.toc code {
+  padding: 0;
+  background: none;
+}
+
+/* What has been scrolled to, and the group and section holding it. */
+.toc a[aria-current] {
+  color: var(--text);
+  font-weight: 600;
+}
+
+.toc li:has(a[aria-current]) > a {
+  color: var(--text);
+}
+
 /* ---- Linked-to highlight and footer -------------------------------------------------- */
 
 .flash {
