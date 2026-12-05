@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.2.3](https://github.com/JonathanWoollett-Light/hearty/compare/v0.2.2...v0.2.3) - 2026-12-05
+
+### Added
+
+- add the roadmap's lints and formatting rules
+
+### Other
+
+- redraw the README's charts
+
 ## [0.2.2](https://github.com/JonathanWoollett-Light/hearty/compare/v0.2.1...v0.2.2) - 2026-12-05
 
 ### Fixed
