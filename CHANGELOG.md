@@ -7,6 +7,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.2.1](https://github.com/JonathanWoollett-Light/hearty/compare/v0.2.0...v0.2.1) - 2026-12-05
+
+### Added
+
+- tooling, cleanup and website
+
+### Fixed
+
+- update zip and rustls crates for security advisories
+- small description
+
+### Other
+
+- bump the dependencies group across 1 directory with 7 updates
+- merge and release dependency updates automatically
+- de-slopify website
+
 ## [0.2.0](https://github.com/JonathanWoollett-Light/hearty/compare/v0.1.9...v0.2.0) - 2026-09-27
 
 ### Added
