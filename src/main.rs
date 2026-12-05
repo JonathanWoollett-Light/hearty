@@ -43,17 +43,25 @@ mod docs;
 mod field_order;
 mod files;
 mod game;
+mod index;
 mod inline;
 mod keys;
+mod layout;
+mod lint;
+mod loc_file;
 mod localisation;
+mod logic;
+mod misread;
 mod pipeline;
 mod redundant;
 mod reflow;
 mod report;
 mod schema;
+mod simplify;
 mod sort;
 mod timings;
 mod version;
+mod walk;
 
 use clap::Parser;
 use files::ScriptFile;
@@ -114,6 +122,20 @@ enum Language {
 }
 
 impl Language {
+    /// Every language, in the order of `--all`.
+    const ALL: [Self; 10] = [
+        Self::BrazilianPortuguese,
+        Self::Chinese,
+        Self::English,
+        Self::French,
+        Self::German,
+        Self::Japanese,
+        Self::Korean,
+        Self::Polish,
+        Self::Russian,
+        Self::Spanish,
+    ];
+
     /// The language's name in localisation file names (`*l_<name>.yml`).
     const fn as_str(self) -> &'static str {
         match self {
@@ -159,10 +181,12 @@ struct Args {
     #[arg(long)]
     format: bool,
 
-    /// Hearts of Iron IV's folder. The lint counts the localisation keys
-    /// the base game defines as defined, since a mod may use them. Defaults
-    /// to HEARTY_GAME_DIR, else the game's folder in a Steam library; an
-    /// empty value leaves the base game out.
+    /// Hearts of Iron IV's folder. The lints count what the base game
+    /// defines (localisation keys, events, ideas, scripted triggers, ...) as
+    /// defined, since a mod may use it, and look triggers, effects and
+    /// localisation commands up in its documentation. Defaults to
+    /// HEARTY_GAME_DIR, else the game's folder in a Steam library; an empty
+    /// value leaves the base game out, and with it the lints of names.
     #[arg(long, value_name = "DIR")]
     game_dir: Option<std::path::PathBuf>,
 
@@ -222,18 +246,7 @@ impl Args {
     /// The languages to check, sorted and without repeats.
     fn active_languages(&self) -> Vec<Language> {
         let mut languages = if self.all {
-            vec![
-                Language::BrazilianPortuguese,
-                Language::Chinese,
-                Language::English,
-                Language::French,
-                Language::German,
-                Language::Japanese,
-                Language::Korean,
-                Language::Polish,
-                Language::Russian,
-                Language::Spanish,
-            ]
+            Language::ALL.to_vec()
         } else if self.lang.is_empty() {
             vec![Language::English]
         } else {
@@ -281,6 +294,51 @@ struct RedundantField {
 
 impl std::error::Error for RedundantField {}
 
+/// A finding of a script lint (see [`lint::Lint`]), drawn with its rule's id
+/// as its code.
+#[derive(Debug)]
+struct LintFinding {
+    help: Option<String>,
+    id: &'static str,
+    message: String,
+    span: SourceSpan,
+    src: NamedSource<Arc<str>>,
+}
+
+impl std::fmt::Display for LintFinding {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(&self.message)
+    }
+}
+
+impl std::error::Error for LintFinding {}
+
+impl Diagnostic for LintFinding {
+    fn code<'diag>(&'diag self) -> Option<Box<dyn std::fmt::Display + 'diag>> {
+        Some(Box::new(self.id))
+    }
+
+    fn help<'diag>(&'diag self) -> Option<Box<dyn std::fmt::Display + 'diag>> {
+        self.help
+            .as_ref()
+            .map(|help| Box::new(help) as Box<dyn std::fmt::Display>)
+    }
+
+    fn labels(&self) -> Option<Box<dyn Iterator<Item = miette::LabeledSpan> + '_>> {
+        Some(Box::new(std::iter::once(
+            miette::LabeledSpan::new_with_span(None, self.span),
+        )))
+    }
+
+    fn severity(&self) -> Option<miette::Severity> {
+        Some(miette::Severity::Warning)
+    }
+
+    fn source_code(&self) -> Option<&dyn miette::SourceCode> {
+        Some(&self.src)
+    }
+}
+
 /// Which actions a run performs; see [`Args::actions`].
 #[derive(Debug, Clone, Copy)]
 #[expect(
@@ -297,6 +355,8 @@ struct Actions {
 /// What processing one file of the pass produced.
 #[derive(Debug, Default)]
 enum Done {
+    /// What a file of the base game defines.
+    Game(index::GameFile),
     /// The keys a localisation file defines.
     Localisation(Vec<Box<str>>),
     #[default]
@@ -308,6 +368,8 @@ enum Done {
 struct LintInputs<'run> {
     /// The keys each file of `localisation` defines.
     defined: Vec<Vec<Box<str>>>,
+    /// The base game's definitions, if it was read.
+    definitions: Option<index::Game>,
     /// The base game's folder, if found.
     game: Option<std::path::PathBuf>,
     /// The checked languages.
@@ -440,11 +502,58 @@ fn lint(
         .take(usize::try_from(MAX_MISSING).unwrap_or(usize::MAX))
         .collect();
 
+    // The findings of the lints of the whole mod.
+    let across: Vec<(usize, lint::Finding)> = report.in_scope(|| {
+        let _span = tracing::info_span!("index").entered();
+        let paths: Vec<&std::path::Path> =
+            files.iter().map(|file| file.relative.as_path()).collect();
+        let indexes: Vec<&index::FileIndex> =
+            outcomes.iter().map(|outcome| &outcome.index).collect();
+        index::check(&paths, &indexes, inputs.definitions.as_ref())
+    });
+    // The script lints' findings, by lint, file and place; the first
+    // `MAX_MISSING` of each lint are shown.
+    let mut lint_findings: Vec<(usize, &lint::Finding)> = outcomes
+        .iter()
+        .enumerate()
+        .flat_map(|(index, outcome)| outcome.lints.iter().map(move |finding| (index, finding)))
+        .chain(across.iter().map(|(index, finding)| (*index, finding)))
+        .collect();
+    lint_findings.sort_by_key(|&(file, finding)| {
+        (
+            finding.lint.is_localisation(),
+            finding.lint,
+            file,
+            finding.span.start,
+        )
+    });
+    let lint_problems = lint_findings.len() as u64;
+    let localisation_problems = lint_findings
+        .iter()
+        .filter(|(_, finding)| finding.lint.is_localisation())
+        .count() as u64;
+    let lint_fixable = lint_findings
+        .iter()
+        .filter(|(_, finding)| finding.fix.is_some())
+        .count() as u64;
+    let mut shown_lints: Vec<(usize, &lint::Finding)> = Vec::new();
+    let mut hidden_lints: Vec<(lint::Lint, u64)> = Vec::new();
+    for group in lint_findings.chunk_by(|a, b| a.1.lint == b.1.lint) {
+        let limit = usize::try_from(MAX_MISSING).unwrap_or(usize::MAX);
+        shown_lints.extend(group.iter().take(limit).copied());
+        if let (Some(&(_, first)), Some(more)) = (group.first(), group.len().checked_sub(limit))
+            && more > 0
+        {
+            hidden_lints.push((first.lint, more as u64));
+        }
+    }
+
     // Only the files of the diagnostics printed are kept, read again here.
     let wanted: BTreeSet<usize> = shown
         .iter()
         .map(|&(_, file, ..)| file)
         .chain(shown_redundant.iter().map(|&(file, _)| file))
+        .chain(shown_lints.iter().map(|&(file, _)| file))
         .collect();
     let texts: BTreeMap<usize, Arc<str>> = wanted
         .into_par_iter()
@@ -491,7 +600,7 @@ fn lint(
                     game.display()
                 ),
                 None => println!(
-                    "\nThe base game's localisation was not read, so keys only it defines are reported missing (pass --game-dir or set {} to Hearts of Iron IV's folder).",
+                    "\nThe base game was not read, so localisation keys only it defines are reported missing, and names (events, ideas, triggers, ...) aren't looked up (pass --game-dir or set {} to Hearts of Iron IV's folder).",
                     game::GAME_DIR_VAR
                 ),
             }
@@ -538,6 +647,68 @@ fn lint(
                 fmt_commas(fixable)
             );
             Ok::<(), AppError>(())
+        })?;
+
+        tracing::info_span!("script lints").in_scope(|| {
+            // Rendered on every core, and printed in order.
+            let rendered: Vec<String> = shown_lints
+                .par_iter()
+                .map(|&(index, finding)| {
+                    let (Some(file), Some(text)) = (files.get(index), texts.get(&index)) else {
+                        return Ok(String::new());
+                    };
+                    let span = finding.span;
+                    let fits = text.get(span.start..span.end).is_some();
+                    let help = match (&finding.help, finding.fix.is_some()) {
+                        (Some(help), true) => Some(format!("{help}, or run `hearty --fix`")),
+                        (Some(help), false) => Some(help.clone()),
+                        (None, true) => Some("run `hearty --fix`".to_owned()),
+                        (None, false) => None,
+                    };
+                    let diag = LintFinding {
+                        help,
+                        id: finding.lint.id(),
+                        message: finding.message.clone(),
+                        span: if fits {
+                            (span.start, span.end - span.start).into()
+                        } else {
+                            (0, 0).into()
+                        },
+                        src: NamedSource::new(
+                            file.relative.display().to_string(),
+                            Arc::clone(text),
+                        ),
+                    };
+                    let mut out = String::new();
+                    handler.render_report(&mut out, &diag)?;
+                    Ok(out)
+                })
+                .collect::<Result<_, AppError>>()?;
+            let mut hidden = hidden_lints.iter().peekable();
+            for (position, (&(_, finding), out)) in shown_lints.iter().zip(rendered).enumerate() {
+                eprint!("{out}");
+                // After the last shown finding of a lint, how many more it has.
+                let last_of_lint = shown_lints
+                    .get(position + 1)
+                    .is_none_or(|(_, next)| next.lint != finding.lint);
+                if last_of_lint
+                    && let Some(&&(lint, more)) = hidden.peek()
+                    && lint == finding.lint
+                {
+                    eprintln!("⋮ ({} more {} not shown)", fmt_commas(more), lint.id());
+                    hidden.next();
+                }
+            }
+            println!(
+                "Found {} script problems ({} fixable with --fix).",
+                fmt_commas(lint_problems - localisation_problems),
+                fmt_commas(lint_fixable)
+            );
+            println!(
+                "Found {} problems in localisation files.",
+                fmt_commas(localisation_problems)
+            );
+            Ok::<(), AppError>(())
         })
     })?;
 
@@ -545,7 +716,7 @@ fn lint(
     // milliseconds to free one by one on this thread; the pool shares that.
     inputs.defined.into_par_iter().for_each(drop);
 
-    let problems = missing + redundant;
+    let problems = missing + redundant + lint_problems;
     if problems > 0 {
         Err(AppError::LintFindings(problems))
     } else {
@@ -668,29 +839,68 @@ fn run(args: &Args, start: std::time::Instant) -> Result<(), AppError> {
         .as_deref()
         .map(game::replaced_folders)
         .unwrap_or_default();
-    let version = descriptor.map(version::spawn);
+    let version = descriptor.map(|descriptor| version::spawn(descriptor, args.path.clone()));
 
     let found = tracing::info_span!("find files");
-    let (files, localisation_files) = rayon::join(
-        || files::scripts(&args.path, &found),
+    // The mod's localisation files are formatted and linted with its
+    // scripts; the keys of those of the checked languages, and the game's,
+    // are read besides for the missing localisations.
+    let ((files, localisation_files), (colours, (mut game_files, documented))) = rayon::join(
         || {
-            if lint_files {
-                let mut files = localisation::files(&args.path, &languages, &found);
-                if let Some(game) = &game {
-                    files.extend(localisation::game_files(
-                        game, &languages, &replaced, &found,
-                    ));
-                }
-                files
-            } else {
-                Vec::new()
-            }
+            rayon::join(
+                || {
+                    let mut files = files::scripts(&args.path, &found);
+                    if actions.format || actions.check || lint_files {
+                        files.extend(files::localisation(&args.path, &found));
+                        files.sort_by(|a, b| a.relative.cmp(&b.relative));
+                    }
+                    files
+                },
+                || {
+                    if lint_files {
+                        let mut files = localisation::files(&args.path, &languages, &found);
+                        if let Some(game) = &game {
+                            files.extend(localisation::game_files(
+                                game, &languages, &replaced, &found,
+                            ));
+                        }
+                        files
+                    } else {
+                        Vec::new()
+                    }
+                },
+            )
+        },
+        || {
+            rayon::join(
+                || {
+                    if lint_files {
+                        let roots: Vec<&std::path::Path> = game
+                            .iter()
+                            .map(std::path::PathBuf::as_path)
+                            .chain([args.path.as_path()])
+                            .collect();
+                        loc_file::colours(&roots, &found)
+                    } else {
+                        loc_file::Colours::VANILLA
+                    }
+                },
+                || match &game {
+                    Some(game) if lint_files => (
+                        index::game_files(game, &replaced, &found),
+                        index::documented(game),
+                    ),
+                    _ => (Vec::new(), Vec::new()),
+                },
+            )
         },
     );
     drop(found);
+    index::drop_overridden(&mut game_files, &files);
 
     let settings = Settings {
         check: actions.check,
+        colours,
         fix: actions.fix,
         format: actions.format,
         lint: lint_files,
@@ -700,10 +910,12 @@ fn run(args: &Args, start: std::time::Instant) -> Result<(), AppError> {
     // files, all on every core.
     let scripts = tracing::info_span!("scripts");
     let loading = lint_files.then(|| tracing::info_span!("localisation load"));
+    let defining = tracing::info_span!("game definitions");
     let sizes: Vec<u64> = files
         .iter()
         .map(|file| file.size)
         .chain(localisation_files.iter().map(|file| file.size))
+        .chain(game_files.iter().map(|file| file.size))
         .collect();
     let done = pipeline::in_parallel(&sizes, |index| {
         if let Some(file) = files.get(index) {
@@ -721,16 +933,27 @@ fn run(args: &Args, start: std::time::Instant) -> Result<(), AppError> {
                 tracing::info_span!(parent: loading, "file", path = %file.relative.display())
                     .entered();
             Done::Localisation(localisation::load(file))
+        } else if let Some(file) = index
+            .checked_sub(files.len() + localisation_files.len())
+            .and_then(|index| game_files.get(index))
+        {
+            let _span =
+                tracing::info_span!(parent: &defining, "file", path = %file.relative.display())
+                    .entered();
+            Done::Game(index::game_file(file))
         } else {
             Done::Nothing
         }
     });
     drop(scripts);
     drop(loading);
+    drop(defining);
     let mut outcomes: Vec<Outcome> = Vec::with_capacity(files.len());
     let mut defined: Vec<Vec<Box<str>>> = Vec::with_capacity(localisation_files.len());
+    let mut game_definitions: Vec<index::GameFile> = documented;
     for result in done {
         match result {
+            Done::Game(file) => game_definitions.push(file),
             Done::Localisation(keys) => defined.push(keys),
             Done::Nothing => {}
             Done::Script(outcome) => outcomes.push(*outcome),
@@ -750,6 +973,7 @@ fn run(args: &Args, start: std::time::Instant) -> Result<(), AppError> {
             &outcomes,
             LintInputs {
                 defined,
+                definitions: game.is_some().then(|| index::Game::new(game_definitions)),
                 game,
                 languages: &languages,
                 localisation: &localisation_files,

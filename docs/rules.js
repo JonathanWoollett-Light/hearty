@@ -173,6 +173,15 @@ window.HEARTY = {
       ]
     },
     {
+      "fields": [],
+      "id": "dynamic_modifier",
+      "location": "A top-level block in `common/dynamic_modifiers/*.txt` (but not `@` variables). Its fields are mostly modifiers, so none has a place.",
+      "name": "Dynamic modifier",
+      "redundant_rules": [
+        "redundant_enable_always_yes"
+      ]
+    },
+    {
       "fields": [
         "id",
         "title",
@@ -196,6 +205,7 @@ window.HEARTY = {
         "redundant_is_triggered_only_no",
         "redundant_hidden_no",
         "redundant_major_no",
+        "redundant_picture_when_hidden_yes",
         "redundant_trigger_empty",
         "redundant_trigger_always_yes"
       ]
@@ -297,6 +307,17 @@ window.HEARTY = {
     },
     {
       "fields": [
+        "id",
+        "position",
+        "override_position"
+      ],
+      "id": "focus_inlay_window",
+      "location": "`focus_tree > inlay_window` in `common/national_focus/*.txt`",
+      "name": "Focus tree inlay window",
+      "redundant_rules": []
+    },
+    {
+      "fields": [
         "x",
         "y",
         "trigger"
@@ -304,6 +325,18 @@ window.HEARTY = {
       "id": "focus_offset",
       "location": "A focus's `offset` in `common/national_focus/*.txt`",
       "name": "Focus offset",
+      "redundant_rules": []
+    },
+    {
+      "fields": [
+        "name",
+        "target",
+        "scroll_wheel_factor",
+        "trigger"
+      ],
+      "id": "focus_shortcut",
+      "location": "`focus_tree > shortcut` in `common/national_focus/*.txt`",
+      "name": "Focus tree shortcut",
       "redundant_rules": []
     },
     {
@@ -366,6 +399,52 @@ window.HEARTY = {
         "redundant_available_empty",
         "redundant_cancel_always_no"
       ]
+    },
+    {
+      "fields": [
+        "name",
+        "include",
+        "icon",
+        "allowed",
+        "visible",
+        "available",
+        "equipment_type",
+        "research_categories",
+        "tree_header_text",
+        "initial_trait",
+        "override_trait",
+        "add_trait",
+        "trait"
+      ],
+      "id": "military_industrial_organization",
+      "location": "A top-level block in `common/military_industrial_organization/organizations/*.txt` (but not `@` variables)",
+      "name": "Military-industrial organisation",
+      "redundant_rules": []
+    },
+    {
+      "fields": [
+        "token",
+        "name",
+        "icon",
+        "special_trait_background",
+        "position",
+        "relative_position_id",
+        "all_parents",
+        "any_parent",
+        "mutually_exclusive",
+        "visible",
+        "available",
+        "limit_to_equipment_type",
+        "equipment_bonus",
+        "production_bonus",
+        "organization_modifier",
+        "on_complete",
+        "ai_will_do"
+      ],
+      "id": "military_industrial_organization_trait",
+      "location": "An organisation's `trait` in `common/military_industrial_organization/organizations/*.txt`",
+      "name": "Military-industrial organisation trait",
+      "redundant_rules": []
     },
     {
       "fields": [
@@ -463,13 +542,17 @@ window.HEARTY = {
     }
   ],
   "constants": {
+    "doubled_words": "`a`, `an`, `and`, `of`, `our`, `the` or `their`",
     "max_item_digits": 3,
     "max_marker": 4,
     "max_shown": 10,
     "min_text_columns": 20,
+    "misspellings": "`accomodate`, `accomodation`, `acheive`, `acheived`, `acheivement`, `alot`, `ammount`, `apparantly`, `arguement`, `artilery`, `assasinate`, `assasinated`, `assasination`, `beacuse`, `becuase`, `begining`, `beleive`, `beleived`, `benificial`, `beuracracy`, `buisness`, `bureacracy`, `catagory`, `cemetary`, `collegue`, `comittee`, `comming`, `commitee`, `concensus`, `concious`, `critisism`, `definately`, `dissapear`, `dissapoint`, `econimic`, `economicaly`, `embarass`, `enemey`, `ennemy`, `enviroment`, `excercise`, `existance`, `explaination`, `facist`, `facists`, `foriegn`, `fourty`, `freind`, `garantee`, `gaurd`, `goverment`, `govermental`, `goverments`, `greatful`, `harrass`, `heirarchy`, `immediatly`, `knowlege`, `maintainance`, `maintenence`, `millitary`, `miltary`, `neccesary`, `neccessary`, `noticable`, `occassion`, `occurance`, `occured`, `occurence`, `occuring`, `parliment`, `peice`, `persue`, `politcal`, `poltical`, `posession`, `priviledge`, `propoganda`, `reccomend`, `recieve`, `recieved`, `recieving`, `recomend`, `refered`, `relevent`, `religous`, `resistence`, `seperate`, `seperated`, `seperately`, `seperation`, `sieze`, `siezed`, `similiar`, `soveriegn`, `soverign`, `speach`, `strenght`, `succesful`, `succesfull`, `succesfully`, `successfull`, `supress`, `supressed`, `tendancy`, `teritory`, `thier`, `threshhold`, `tommorow`, `truely`, `unforseen`, `untill`, `wierd` or `writting`",
+    "placeholders": "`FIXME`, `PLACEHOLDER`, `TBD`, `TODO` or `WIP`",
     "tab_width": 4,
     "unwrapped_margin": 40,
-    "unwrapped_width": 140
+    "unwrapped_width": 140,
+    "vanilla_colours": "`0`, `1`, `2`, `3`, `4`, `5`, `6`, `7`, `8`, `9`, `B`, `C`, `G`, `H`, `L`, `O`, `R`, `T`, `W`, `Y`, `b`, `g` or `t`"
   },
   "environment": [
     {
@@ -495,8 +578,14 @@ window.HEARTY = {
     {
       "category": "lint",
       "id": "localisation",
-      "intro": "",
+      "intro": "Keys the scripts use that no localisation defines, and mistakes in the mod's localisation files, `localisation/**/*l_<language>.yml`, of every language.",
       "name": "Localisation"
+    },
+    {
+      "category": "lint",
+      "id": "definitions",
+      "intro": "What the mod's scripts define and what they name, across all its files, and the triggers, effects and localisation commands its scripts and localisation use.\n\nA name is looked up among the mod's definitions and the base game's, less the folders the mod's `descriptor.mod` replaces with `replace_path` and the game's files the mod overrides with one at the same path. Mods use the game's events, ideas and modifiers freely, so these lints, but [duplicate definitions](#duplicate_definition), run only where hearty finds the game (see [`--game-dir`](#--game-dir)).\n\nNames are read where their meaning is certain: in the trigger and effect blocks the [lints of script the game misreads](#group-misread) walk, a focus's `prerequisite`, `mutually_exclusive` and `relative_position_id`, the categories of a decisions file and an on_action's `random_events`. A name made when the game runs (`[ROOT.GetTag]`, `$NAME$`, `var:x`) isn't checked, and names that differ only in case are taken for the same, as the game reads some of them so. A file that doesn't parse is read as the game reads it: a `}` that closes nothing is skipped, and a `{` left open is closed at the end of the file. If it still can't be read, the names it could define aren't looked up.",
+      "name": "Definitions"
     },
     {
       "category": "lint",
@@ -509,6 +598,24 @@ window.HEARTY = {
       "id": "redundant",
       "intro": "",
       "name": "Redundant fields"
+    },
+    {
+      "category": "lint",
+      "id": "misread",
+      "intro": "Script that parses, but that the game ignores or reads otherwise than it looks, usually without a word in `error.log`.\n\nThese lints, and those of the next two groups, look only where the game reads triggers or runs effects: the trigger and effect blocks of events, focuses, decisions, ideas, characters, technologies, dynamic modifiers and on_actions, and every block of `common/scripted_effects/` and `common/scripted_triggers/`. From there they follow control flow (`AND`, `OR`, `NOT`, `if`, `limit`, ...), the game's scope iterators (`any_owned_state`, `every_country`, ...) and scopes (a country tag, a state id, `ROOT`, `FROM.FROM`, `capital_scope`, `event_target:x`, ...). Any other block holds the arguments of a trigger or effect, such as `add_opinion_modifier = { .. }`, and isn't checked as triggers or effects.",
+      "name": "Script the game misreads"
+    },
+    {
+      "category": "lint",
+      "id": "logic",
+      "intro": "Script that runs, but can't do what it says.",
+      "name": "Dead logic"
+    },
+    {
+      "category": "lint",
+      "id": "simplify",
+      "intro": "Script that could be shorter with the same meaning. Where the shorter form is certain, [`--fix`](#--fix) writes it.",
+      "name": "Simplifications"
     },
     {
       "category": "format",
@@ -539,6 +646,12 @@ window.HEARTY = {
       "id": "comments",
       "intro": "",
       "name": "Comments"
+    },
+    {
+      "category": "format",
+      "id": "localisation_files",
+      "intro": "The layout of the mod's localisation files, `localisation/**/*l_<language>.yml`, of every language. [Trailing whitespace](#trailing_whitespace), [line endings](#line_endings) and the [final line break](#final_newline) are fixed in them as in scripts.",
+      "name": "Localisation files"
     }
   ],
   "options": [
@@ -649,7 +762,7 @@ window.HEARTY = {
       "default": [],
       "details": null,
       "examples": [],
-      "help": "Hearts of Iron IV's folder. The lint counts the localisation keys the base game defines as defined, since a mod may use them. Defaults to HEARTY_GAME_DIR, else the game's folder in a Steam library; an empty value leaves the base game out",
+      "help": "Hearts of Iron IV's folder. The lints count what the base game defines (localisation keys, events, ideas, scripted triggers, ...) as defined, since a mod may use it, and look triggers, effects and localisation commands up in its documentation. Defaults to HEARTY_GAME_DIR, else the game's folder in a Steam library; an empty value leaves the base game out, and with it the lints of names",
       "id": "game_dir",
       "long": "game-dir",
       "positional": false,
@@ -811,11 +924,11 @@ window.HEARTY = {
       },
       {
         "after": null,
-        "before": "l_english:\n example.1.t:0 \"The Example Crisis\"\n example.1.d:0 \"Something has happened.\"\n",
+        "before": "﻿l_english:\n example.1.t:0 \"The Example Crisis\"\n example.1.d:0 \"Something has happened.\"\n",
         "path": "localisation/english/example_l_english.yml"
       }
     ],
-    "output": "  <span class=\"fg3\">⚠</span> descriptor.mod supported_version &quot;1.16.*&quot; does not match latest HOI4 1.17.3.\n   ╭─[<span class=\"fg6 bold underline\">descriptor.mod:2:20</span>]\n <span class=\"dim\">1</span> │ name=&quot;Example Mod&quot;\n <span class=\"dim\">2</span> │ supported_version=&quot;1.16.*&quot;\n   · <span class=\"fg5 bold\">                   ───┬──</span>\n   ·                       <span class=\"fg5 bold\">╰── </span><span class=\"fg5 bold\">unsupported version</span>\n   ╰────\n  <span class=\"fg3\">⚠</span> &quot;example.1.a&quot; not localised in: english.\n    ╭─[<span class=\"fg6 bold underline\">events/example.txt:10:10</span>]\n <span class=\"dim\"> 9</span> │     option = {\n <span class=\"dim\">10</span> │         name = example.1.a\n    · <span class=\"fg5 bold\">               ─────┬─────</span>\n    ·                     <span class=\"fg5 bold\">╰── </span><span class=\"fg5 bold\">missing localisation</span>\n <span class=\"dim\">11</span> │         add_political_power = 50\n    ╰────\n\nRead 2 localisation files of the base game from Hearts of Iron IV.\nFound 1/3 missing localisations.\n  <span class=\"fg3\">⚠</span> `fire_only_once = no` has no effect: `fire_only_once` defaults to `no`.\n   ╭─[<span class=\"fg6 bold underline\">events/example.txt:7:2</span>]\n <span class=\"dim\">6</span> │     desc = example.1.d\n <span class=\"dim\">7</span> │     fire_only_once = no\n   · <span class=\"fg5 bold\">    ─────────┬─────────</span>\n   ·              <span class=\"fg5 bold\">╰── </span><span class=\"fg5 bold\">redundant</span>\n <span class=\"dim\">8</span> │ \n   ╰────\n<span class=\"fg6\">  help: </span>remove it, or run `hearty --fix`\n\nFound 1 redundant fields (1 fixable with --fix).\nError: &quot;lint found 2 problem(s)&quot;\n",
+    "output": "  <span class=\"fg3\">⚠</span> descriptor.mod supported_version &quot;1.16.*&quot; does not match latest HOI4 1.17.3.\n   ╭─[<span class=\"fg6 bold underline\">descriptor.mod:2:20</span>]\n <span class=\"dim\">1</span> │ name=&quot;Example Mod&quot;\n <span class=\"dim\">2</span> │ supported_version=&quot;1.16.*&quot;\n   · <span class=\"fg5 bold\">                   ───┬──</span>\n   ·                       <span class=\"fg5 bold\">╰── </span><span class=\"fg5 bold\">unsupported version</span>\n   ╰────\n  <span class=\"fg3\">⚠</span> &quot;example.1.a&quot; not localised in: english.\n    ╭─[<span class=\"fg6 bold underline\">events/example.txt:10:10</span>]\n <span class=\"dim\"> 9</span> │     option = {\n <span class=\"dim\">10</span> │         name = example.1.a\n    · <span class=\"fg5 bold\">               ─────┬─────</span>\n    ·                     <span class=\"fg5 bold\">╰── </span><span class=\"fg5 bold\">missing localisation</span>\n <span class=\"dim\">11</span> │         add_political_power = 50\n    ╰────\n\nRead 2 localisation files of the base game from Hearts of Iron IV.\nFound 1/3 missing localisations.\n  <span class=\"fg3\">⚠</span> `fire_only_once = no` has no effect: `fire_only_once` defaults to `no`.\n   ╭─[<span class=\"fg6 bold underline\">events/example.txt:7:2</span>]\n <span class=\"dim\">6</span> │     desc = example.1.d\n <span class=\"dim\">7</span> │     fire_only_once = no\n   · <span class=\"fg5 bold\">    ─────────┬─────────</span>\n   ·              <span class=\"fg5 bold\">╰── </span><span class=\"fg5 bold\">redundant</span>\n <span class=\"dim\">8</span> │ \n   ╰────\n<span class=\"fg6\">  help: </span>remove it, or run `hearty --fix`\n\nFound 1 redundant fields (1 fixable with --fix).\nFound 0 script problems (0 fixable with --fix).\nFound 0 problems in localisation files.\nError: &quot;lint found 2 problem(s)&quot;\n",
     "title": null
   },
   "rules": [
@@ -834,22 +947,450 @@ window.HEARTY = {
             },
             {
               "after": null,
-              "before": "l_english:\n example.1.t:0 \"The Example Crisis\"\n example.1.d:0 \"Something has happened.\"\n",
+              "before": "﻿l_english:\n example.1.t:0 \"The Example Crisis\"\n example.1.d:0 \"Something has happened.\"\n",
               "path": "localisation/english/example_l_english.yml"
             }
           ],
           "output": "  <span class=\"fg3\">⚠</span> &quot;example.1.a&quot; not localised in: english.\n    ╭─[<span class=\"fg6 bold underline\">events/example.txt:10:10</span>]\n <span class=\"dim\"> 9</span> │     option = {\n <span class=\"dim\">10</span> │         name = example.1.a\n    · <span class=\"fg5 bold\">               ─────┬─────</span>\n    ·                     <span class=\"fg5 bold\">╰── </span><span class=\"fg5 bold\">missing localisation</span>\n <span class=\"dim\">11</span> │         add_political_power = 50\n    ╰────\n",
           "title": null
+        },
+        {
+          "after_command": null,
+          "command": "hearty --lint",
+          "files": [
+            {
+              "after": null,
+              "before": "ideas = {\n\tcountry = {\n\t\tEXA_war_economy = {\n\t\t\ton_add = {\n\t\t\t\tcustom_effect_tooltip = EXA_mobilised_tt\n\t\t\t}\n\t\t\tmodifier = {\n\t\t\t\tconsumer_goods_factor = 0.1\n\t\t\t}\n\t\t}\n\t}\n}\n",
+              "path": "common/ideas/example.txt"
+            }
+          ],
+          "output": "  <span class=\"fg3\">⚠</span> &quot;EXA_mobilised_tt&quot; not localised in: english.\n   ╭─[<span class=\"fg6 bold underline\">common/ideas/example.txt:5:29</span>]\n <span class=\"dim\">4</span> │             on_add = {\n <span class=\"dim\">5</span> │                 custom_effect_tooltip = EXA_mobilised_tt\n   · <span class=\"fg5 bold\">                                        ────────┬───────</span>\n   ·                                                 <span class=\"fg5 bold\">╰── </span><span class=\"fg5 bold\">missing localisation</span>\n <span class=\"dim\">6</span> │             }\n   ╰────\n  <span class=\"fg3\">⚠</span> &quot;EXA_war_economy&quot; not localised in: english.\n   ╭─[<span class=\"fg6 bold underline\">common/ideas/example.txt:3:3</span>]\n <span class=\"dim\">2</span> │     country = {\n <span class=\"dim\">3</span> │         EXA_war_economy = {\n   · <span class=\"fg5 bold\">        ───────┬───────</span>\n   ·                <span class=\"fg5 bold\">╰── </span><span class=\"fg5 bold\">missing localisation</span>\n <span class=\"dim\">4</span> │             on_add = {\n   ╰────\n",
+          "title": "An idea and the tooltip of one of its effects."
         }
       ],
       "fix": false,
       "group": "localisation",
       "id": "missing_localisation",
-      "notes": "A value in square brackets (`title = \"[GetTitle]\"`) is scripted localisation, which the game evaluates in place of a key, so it isn't reported. Each missing key is reported once, in the first file (in path order) that uses it, where that file defines it. The first 10 are shown in full and the rest counted.",
-      "summary": "A localisation key that an event, focus or technology uses but no localisation file defines.",
+      "notes": "A value in square brackets (`title = \"[GetTitle]\"`) is scripted localisation, which the game evaluates in place of a key, so it isn't reported; nor is a tooltip or idea `name` that is raw text (with a space), a formatter (`idea_desc|my_idea`) or a scripted effect's parameter (`$KEY$`). Decisions and decision categories aren't checked: a category's `visible` often keeps it and its decisions from the player (the AI's, a debug one), so many rightly have no localisation. Each missing key is reported once, in the first file (in path order) that uses it, where that file defines it. The first 10 are shown in full and the rest counted.",
+      "summary": "A localisation key that an event, focus, technology, idea, dynamic or opinion modifier, or custom tooltip uses but no localisation file defines.",
       "title": "Missing localisation",
-      "what": "Reports each localisation key the mod's scripts use that no localisation file of a checked language defines:\n\n- an event's `title`, `desc` and option `name`s, in `events/*.txt`;\n- a focus's `id`, in `common/national_focus/*.txt`;\n- every technology, in `common/technologies/*.txt`.\n\nLocalisation is read from the files anywhere under `localisation/` (`replace/` included) whose names end with `l_<language>.yml`, for the languages checked: English, unless [`--lang`](#--lang) or [`--all`](#--all) say otherwise.\n\nThe base game's localisation counts too, since most mods reuse vanilla's events, focuses and ideas, except in the folders the mod's `descriptor.mod` replaces with `replace_path`. hearty finds Hearts of Iron IV in your Steam libraries, or takes its folder from [`--game-dir`](#--game-dir) or [`HEARTY_GAME_DIR`](#HEARTY_GAME_DIR). Where the game isn't installed, as in CI, keys only the base game defines are reported too, and the output says so.",
+      "what": "Reports each localisation key the mod's scripts use that no localisation file of a checked language defines:\n\n- an event's `title`, `desc` and option `name`s, in `events/*.txt`, unless the event is `hidden = yes`;\n- a focus's `id`, or its `text` if it has one (the key the game shows in its place), in a focus tree or a shared or joint focus, in `common/national_focus/*.txt`;\n- every technology, in `common/technologies/*.txt`;\n- every idea, or its `name` if it has one, in `common/ideas/*.txt`, but those of `hidden_ideas` and of the advisor slots (`political_advisor`, `theorist`, `high_command`, `army_chief`, `navy_chief`, `air_chief`), whose advisors are named by their characters;\n- every dynamic modifier with an `icon`, in `common/dynamic_modifiers/*.txt` (the game shows only those);\n- every opinion modifier, in `common/opinion_modifiers/*.txt`;\n- the key of a `custom_effect_tooltip`, and the `tooltip` and `not_tooltip` of a `custom_trigger_tooltip` or `custom_override_tooltip`, wherever the game reads triggers or effects, written plain or as a block's `localization_key`.\n\nLocalisation is read from the files anywhere under `localisation/` (`replace/` included) whose names end with `l_<language>.yml`, for the languages checked: English, unless [`--lang`](#--lang) or [`--all`](#--all) say otherwise.\n\nThe base game's localisation counts too, since most mods reuse vanilla's events, focuses and ideas, except in the folders the mod's `descriptor.mod` replaces with `replace_path`. hearty finds Hearts of Iron IV in your Steam libraries, or takes its folder from [`--game-dir`](#--game-dir) or [`HEARTY_GAME_DIR`](#HEARTY_GAME_DIR). Where the game isn't installed, as in CI, keys only the base game defines are reported too, and the output says so.",
       "why": "The game shows a missing key as the key itself (`example.1.a`), in every language that lacks it."
+    },
+    {
+      "applies_to": [],
+      "category": "lint",
+      "examples": [
+        {
+          "after_command": null,
+          "command": "hearty --lint",
+          "files": [
+            {
+              "after": null,
+              "before": "﻿l_german:\n example.1.t:0 \"The Example Crisis\"\n",
+              "path": "localisation/english/example_l_english.yml"
+            }
+          ],
+          "output": "<span class=\"fg3\">loc_header</span>\n\n  <span class=\"fg3\">⚠</span> the header is `l_german:`, but the file's name says it holds english\n   ╭─[<span class=\"fg6 bold underline\">localisation/english/example_l_english.yml:1:4</span>]\n <span class=\"dim\">1</span> │ ﻿l_german:\n   · <span class=\"fg5 bold\">────────</span>\n <span class=\"dim\">2</span> │  example.1.t:0 &quot;The Example Crisis&quot;\n   ╰────\n<span class=\"fg6\">  help: </span>make the header `l_english:`, or rename the file to end in `l_german.yml`\n",
+          "title": null
+        }
+      ],
+      "fix": false,
+      "group": "localisation",
+      "id": "loc_header",
+      "notes": "Blank lines and comments may come before the header. A version number after the header's colon (`l_english:0`) is allowed.",
+      "summary": "A localisation file whose header doesn't name the language of its file name.",
+      "title": "Localisation header",
+      "what": "Checks that the first line of each localisation file, blank lines and comments aside, is the header naming the language its file name ends with: `l_english:` for `*l_english.yml`.",
+      "why": "A file whose name and header disagree is most often a copy made for a translation that never happened, or a file renamed without its header. The game expects the two to agree, and one of the languages goes without the file's keys."
+    },
+    {
+      "applies_to": [],
+      "category": "lint",
+      "examples": [
+        {
+          "after_command": null,
+          "command": "hearty --lint",
+          "files": [
+            {
+              "after": null,
+              "before": "﻿l_english:\n example.1.t:0 \"The Example Crisis\n example.1.d:0\n example.1.a:0 \"Our answer is \"no\" for now.\n",
+              "path": "localisation/english/example_l_english.yml"
+            }
+          ],
+          "output": "<span class=\"fg3\">loc_line</span>\n\n  <span class=\"fg3\">⚠</span> the value of `example.1.t` has no closing quote\n   ╭─[<span class=\"fg6 bold underline\">localisation/english/example_l_english.yml:2:16</span>]\n <span class=\"dim\">1</span> │ ﻿l_english:\n <span class=\"dim\">2</span> │  example.1.t:0 &quot;The Example Crisis\n   · <span class=\"fg5 bold\">               ───────────────────</span>\n <span class=\"dim\">3</span> │  example.1.d:0\n   ╰────\n<span class=\"fg6\">  help: </span>end it with `&quot;` on the same line: a value can't span lines\n<span class=\"fg3\">loc_line</span>\n\n  <span class=\"fg3\">⚠</span> `example.1.d` has no value\n   ╭─[<span class=\"fg6 bold underline\">localisation/english/example_l_english.yml:3:2</span>]\n <span class=\"dim\">2</span> │  example.1.t:0 &quot;The Example Crisis\n <span class=\"dim\">3</span> │  example.1.d:0\n   · <span class=\"fg5 bold\"> ─────────────</span>\n <span class=\"dim\">4</span> │  example.1.a:0 &quot;Our answer is &quot;no&quot; for now.\n   ╰────\n<span class=\"fg6\">  help: </span>give it a value in double quotes, or remove the line\n<span class=\"fg3\">loc_line</span>\n\n  <span class=\"fg3\">⚠</span> this text follows the closing quote of `example.1.a`, so the game drops it\n   ╭─[<span class=\"fg6 bold underline\">localisation/english/example_l_english.yml:4:36</span>]\n <span class=\"dim\">3</span> │  example.1.d:0\n <span class=\"dim\">4</span> │  example.1.a:0 &quot;Our answer is &quot;no&quot; for now.\n   · <span class=\"fg5 bold\">                                   ────────</span>\n   ╰────\n<span class=\"fg6\">  help: </span>a value runs to the last `&quot;` of its line: move the text inside the quotes, or make it a comment with `#`\n",
+          "title": null
+        }
+      ],
+      "fix": false,
+      "group": "localisation",
+      "id": "loc_line",
+      "notes": "A value may hold quotes of its own (`\"He said \"no\".\"`), since the game reads to the line's last quote, and a comment may follow a value.",
+      "summary": "A line of a localisation file that isn't a key and a value in double quotes.",
+      "title": "Broken localisation line",
+      "what": "Reports each line after the header that is neither blank, a comment, nor ` key:0 \"value\"`: a value missing its closing quote or its quotes altogether, a key with no value, text after a value's closing quote, and a line that isn't a key and a colon at all, such as a key with a space before its colon or after a non-breaking space.",
+      "why": "The game reads a value from its opening quote to the last quote of its line, and a value can't span lines. A line it can't read so is skipped or misread: its key goes missing, takes in the next lines, or loses the end of its text."
+    },
+    {
+      "applies_to": [],
+      "category": "lint",
+      "examples": [
+        {
+          "after_command": null,
+          "command": "hearty --lint",
+          "files": [
+            {
+              "after": null,
+              "before": "﻿l_english:\n example.1.t:0 \"§cWar§! in Europe\"\n example.1.d:0 \"Gain §G5%§ stability.\"\n",
+              "path": "localisation/english/example_l_english.yml"
+            }
+          ],
+          "output": "<span class=\"fg3\">loc_colour_code</span>\n\n  <span class=\"fg3\">⚠</span> `§c` isn't a colour the game or the mod defines\n   ╭─[<span class=\"fg6 bold underline\">localisation/english/example_l_english.yml:2:17</span>]\n <span class=\"dim\">1</span> │ ﻿l_english:\n <span class=\"dim\">2</span> │  example.1.t:0 &quot;§cWar§! in Europe&quot;\n   · <span class=\"fg5 bold\">                ──</span>\n <span class=\"dim\">3</span> │  example.1.d:0 &quot;Gain §G5%§ stability.&quot;\n   ╰────\n<span class=\"fg6\">  help: </span>use a key of a `textcolors` block in `interface/*.gfx`, or `§!` to end a colour\n<span class=\"fg3\">loc_colour_code</span>\n\n  <span class=\"fg3\">⚠</span> this `§` has no colour after it\n   ╭─[<span class=\"fg6 bold underline\">localisation/english/example_l_english.yml:3:27</span>]\n <span class=\"dim\">2</span> │  example.1.t:0 &quot;§cWar§! in Europe&quot;\n <span class=\"dim\">3</span> │  example.1.d:0 &quot;Gain §G5%§ stability.&quot;\n   · <span class=\"fg5 bold\">                         ─</span>\n   ╰────\n<span class=\"fg6\">  help: </span>put a colour's key after the `§`, or `§!` to end a colour\n",
+          "title": null
+        }
+      ],
+      "fix": false,
+      "group": "localisation",
+      "id": "loc_colour_code",
+      "notes": "The base game's colours (`0`, `1`, `2`, `3`, `4`, `5`, `6`, `7`, `8`, `9`, `B`, `C`, `G`, `H`, `L`, `O`, `R`, `T`, `W`, `Y`, `b`, `g` or `t`) are known even where the game isn't installed. A value of a lone `§`, which the base game uses to show nothing, isn't reported.",
+      "summary": "A `§` that neither starts a colour nor ends one.",
+      "title": "Colour code",
+      "what": "Reports each `§` in a value that isn't followed by `!` (ending a colour), another `§` (a `§` shown as it is), `[` (a colour a command gives) or a colour: a key of a `textcolors` block in the `interface/*.gfx` files of the game or the mod.",
+      "why": "A `§` before a space or the end of the value, most often `§` typed for `§!`, ends no colour, so the colour runs on; a character that isn't a colour, often a letter typed on another keyboard layout or `！` for `!`, colours nothing."
+    },
+    {
+      "applies_to": [],
+      "category": "lint",
+      "examples": [
+        {
+          "after_command": null,
+          "command": "hearty --lint",
+          "files": [
+            {
+              "after": null,
+              "before": "﻿l_english:\n example.1.d:0 \"[FROM.GetNameDef has invited us to their faction.\"\n",
+              "path": "localisation/english/example_l_english.yml"
+            }
+          ],
+          "output": "<span class=\"fg3\">loc_bracket</span>\n\n  <span class=\"fg3\">⚠</span> this `[` is never closed, so the game shows the text after it as is\n   ╭─[<span class=\"fg6 bold underline\">localisation/english/example_l_english.yml:2:17</span>]\n <span class=\"dim\">1</span> │ ﻿l_english:\n <span class=\"dim\">2</span> │  example.1.d:0 &quot;[FROM.GetNameDef has invited us to their faction.&quot;\n   · <span class=\"fg5 bold\">                ─</span>\n   ╰────\n<span class=\"fg6\">  help: </span>close it with `]`\n",
+          "title": null
+        }
+      ],
+      "fix": false,
+      "group": "localisation",
+      "id": "loc_bracket",
+      "notes": "",
+      "summary": "A `[` or `]` in a value with no partner.",
+      "title": "Unpaired bracket",
+      "what": "Reports each `[` in a value that no `]` closes, and each `]` that closes no `[`.",
+      "why": "Square brackets hold the commands the game replaces with text, such as `[ROOT.GetName]`. With one of the pair missing, most often a forgotten `]`, players see the command as it is written."
+    },
+    {
+      "applies_to": [],
+      "category": "lint",
+      "examples": [
+        {
+          "after_command": null,
+          "command": "hearty --lint",
+          "files": [
+            {
+              "after": null,
+              "before": "﻿l_english:\n example.1.t:0 \"The Example Crisis\"\n example.1.d:0 \"TODO\"\n",
+              "path": "localisation/english/example_l_english.yml"
+            }
+          ],
+          "output": "<span class=\"fg3\">loc_placeholder</span>\n\n  <span class=\"fg3\">⚠</span> `TODO` stands in for text not yet written\n   ╭─[<span class=\"fg6 bold underline\">localisation/english/example_l_english.yml:3:17</span>]\n <span class=\"dim\">2</span> │  example.1.t:0 &quot;The Example Crisis&quot;\n <span class=\"dim\">3</span> │  example.1.d:0 &quot;TODO&quot;\n   · <span class=\"fg5 bold\">                ────</span>\n   ╰────\n<span class=\"fg6\">  help: </span>write the text players should see\n",
+          "title": null
+        }
+      ],
+      "fix": false,
+      "group": "localisation",
+      "id": "loc_placeholder",
+      "notes": "Only a value that is nothing but the word is reported, so text that merely uses it isn't.",
+      "summary": "A value that only stands in for text not yet written.",
+      "title": "Placeholder text",
+      "what": "Reports each value that is nothing but `FIXME`, `PLACEHOLDER`, `TBD`, `TODO` or `WIP`, in any case.",
+      "why": "Players see the placeholder as it is: it was left for text that was never written."
+    },
+    {
+      "applies_to": [],
+      "category": "lint",
+      "examples": [
+        {
+          "after_command": null,
+          "command": "hearty --lint",
+          "files": [
+            {
+              "after": null,
+              "before": "﻿l_english:\n example.1.t:0 \"The Example Crisis\"\n example.1.d:0 \"The goverment must act on the the reports.\"\n",
+              "path": "localisation/english/example_l_english.yml"
+            }
+          ],
+          "output": "<span class=\"fg3\">loc_spelling</span>\n\n  <span class=\"fg3\">⚠</span> `goverment` is misspelt\n   ╭─[<span class=\"fg6 bold underline\">localisation/english/example_l_english.yml:3:21</span>]\n <span class=\"dim\">2</span> │  example.1.t:0 &quot;The Example Crisis&quot;\n <span class=\"dim\">3</span> │  example.1.d:0 &quot;The goverment must act on the the reports.&quot;\n   · <span class=\"fg5 bold\">                    ─────────</span>\n   ╰────\n<span class=\"fg6\">  help: </span>write `government`\n<span class=\"fg3\">loc_spelling</span>\n\n  <span class=\"fg3\">⚠</span> `the` is written twice\n   ╭─[<span class=\"fg6 bold underline\">localisation/english/example_l_english.yml:3:43</span>]\n <span class=\"dim\">2</span> │  example.1.t:0 &quot;The Example Crisis&quot;\n <span class=\"dim\">3</span> │  example.1.d:0 &quot;The goverment must act on the the reports.&quot;\n   · <span class=\"fg5 bold\">                                          ───────</span>\n   ╰────\n<span class=\"fg6\">  help: </span>remove one\n",
+          "title": null
+        }
+      ],
+      "fix": false,
+      "group": "localisation",
+      "id": "loc_spelling",
+      "notes": "The list holds only words misspelt in every sense: none is an English word, a spelling some dictionaries accept (`acknowledgement`), or a word of another language whose names turn up in English text (`agression` is French). The misspellings, matched in any case and with or without `'s`, are any of `accomodate`, `accomodation`, `acheive`, `acheived`, `acheivement`, `alot`, `ammount`, `apparantly`, `arguement`, `artilery`, `assasinate`, `assasinated`, `assasination`, `beacuse`, `becuase`, `begining`, `beleive`, `beleived`, `benificial`, `beuracracy`, `buisness`, `bureacracy`, `catagory`, `cemetary`, `collegue`, `comittee`, `comming`, `commitee`, `concensus`, `concious`, `critisism`, `definately`, `dissapear`, `dissapoint`, `econimic`, `economicaly`, `embarass`, `enemey`, `ennemy`, `enviroment`, `excercise`, `existance`, `explaination`, `facist`, `facists`, `foriegn`, `fourty`, `freind`, `garantee`, `gaurd`, `goverment`, `govermental`, `goverments`, `greatful`, `harrass`, `heirarchy`, `immediatly`, `knowlege`, `maintainance`, `maintenence`, `millitary`, `miltary`, `neccesary`, `neccessary`, `noticable`, `occassion`, `occurance`, `occured`, `occurence`, `occuring`, `parliment`, `peice`, `persue`, `politcal`, `poltical`, `posession`, `priviledge`, `propoganda`, `reccomend`, `recieve`, `recieved`, `recieving`, `recomend`, `refered`, `relevent`, `religous`, `resistence`, `seperate`, `seperated`, `seperately`, `seperation`, `sieze`, `siezed`, `similiar`, `soveriegn`, `soverign`, `speach`, `strenght`, `succesful`, `succesfull`, `succesfully`, `successfull`, `supress`, `supressed`, `tendancy`, `teritory`, `thier`, `threshhold`, `tommorow`, `truely`, `unforseen`, `untill`, `wierd` or `writting`.",
+      "summary": "A common misspelling, or a word written twice, in English localisation.",
+      "title": "Misspelling",
+      "what": "Reports, in the values of English localisation files, words from a list of common misspellings (`seperate`, `goverment`, `recieve`, ...), and `a`, `an`, `and`, `of`, `our`, `the` or `their` written twice in a row. The commands in square brackets, `$KEY$` references, `£icon£` icons and colour codes aren't read as words.",
+      "why": "These are typos wherever they appear, so each one found is worth fixing; a spell checker run over a whole mod finds them only among thousands of names it doesn't know."
+    },
+    {
+      "applies_to": [],
+      "category": "lint",
+      "examples": [
+        {
+          "after_command": null,
+          "command": "hearty --lint",
+          "files": [
+            {
+              "after": null,
+              "before": "add_namespace = example\n\ncountry_event = {\n\tid = example.1\n\thidden = yes\n\tis_triggered_only = yes\n\n\timmediate = {\n\t\tcountry_event = generic.1 # the base game's\n\t\tcountry_event = { id = example.2 days = 7 }\n\t}\n}\n",
+              "path": "events/example.txt"
+            }
+          ],
+          "output": "<span class=\"fg3\">undefined_event</span>\n\n  <span class=\"fg3\">⚠</span> no event `example.2` is defined\n    ╭─[<span class=\"fg6 bold underline\">events/example.txt:10:26</span>]\n <span class=\"dim\"> 9</span> │         country_event = generic.1 # the base game's\n <span class=\"dim\">10</span> │         country_event = { id = example.2 days = 7 }\n    · <span class=\"fg5 bold\">                               ─────────</span>\n <span class=\"dim\">11</span> │     }\n    ╰────\n<span class=\"fg6\">  help: </span>define the event, or correct the name: neither the mod nor the base game defines it\n",
+          "title": null
+        }
+      ],
+      "fix": false,
+      "group": "definitions",
+      "id": "undefined_event",
+      "notes": "",
+      "summary": "An event fired that neither the mod nor the base game defines.",
+      "title": "Undefined event",
+      "what": "Reports an event fired with `country_event`, `news_event`, `state_event`, `unit_leader_event` or `operative_leader_event`, or named in an on_action's `random_events`, that no `events/*.txt` file of the mod or the base game defines.",
+      "why": "Nothing fires: whatever the event was to do never happens."
+    },
+    {
+      "applies_to": [],
+      "category": "lint",
+      "examples": [
+        {
+          "after_command": null,
+          "command": "hearty --lint",
+          "files": [
+            {
+              "after": null,
+              "before": "EXA_category = {\n\tEXA_raise_funds = {\n\t\tavailable = {\n\t\t\thas_completed_focus = EXA_rearm\n\t\t}\n\t\tcomplete_effect = {\n\t\t\tadd_political_power = 50\n\t\t}\n\t}\n}\n",
+              "path": "common/decisions/example.txt"
+            }
+          ],
+          "output": "<span class=\"fg3\">undefined_focus</span>\n\n  <span class=\"fg3\">⚠</span> no focus `EXA_rearm` is defined\n   ╭─[<span class=\"fg6 bold underline\">common/decisions/example.txt:4:26</span>]\n <span class=\"dim\">3</span> │         available = {\n <span class=\"dim\">4</span> │             has_completed_focus = EXA_rearm\n   · <span class=\"fg5 bold\">                                  ─────────</span>\n <span class=\"dim\">5</span> │         }\n   ╰────\n<span class=\"fg6\">  help: </span>define the focus, or correct the name: neither the mod nor the base game defines it\n",
+          "title": null
+        }
+      ],
+      "fix": false,
+      "group": "definitions",
+      "id": "undefined_focus",
+      "notes": "",
+      "summary": "A focus named that neither the mod nor the base game defines.",
+      "title": "Undefined focus",
+      "what": "Reports a focus that `has_completed_focus`, `complete_national_focus`, `unlock_national_focus`, `uncomplete_national_focus`, `focus_progress`, `reduce_focus_completion_cost` or a shine effect names, or that a focus's `prerequisite`, `mutually_exclusive` or `relative_position_id` names, where no focus tree or shared or joint focus of the mod or the base game has that `id`.",
+      "why": "A trigger on it is never true, an effect on it does nothing, and a prerequisite on it can never be met."
+    },
+    {
+      "applies_to": [],
+      "category": "lint",
+      "examples": [
+        {
+          "after_command": null,
+          "command": "hearty --lint",
+          "files": [
+            {
+              "after": null,
+              "before": "EXA_category = {\n\tEXA_mobilise = {\n\t\tcomplete_effect = {\n\t\t\tadd_ideas = EXA_war_ecomony\n\t\t}\n\t}\n}\n",
+              "path": "common/decisions/example.txt"
+            }
+          ],
+          "output": "<span class=\"fg3\">undefined_idea</span>\n\n  <span class=\"fg3\">⚠</span> no idea `EXA_war_ecomony` is defined\n   ╭─[<span class=\"fg6 bold underline\">common/decisions/example.txt:4:16</span>]\n <span class=\"dim\">3</span> │         complete_effect = {\n <span class=\"dim\">4</span> │             add_ideas = EXA_war_ecomony\n   · <span class=\"fg5 bold\">                        ───────────────</span>\n <span class=\"dim\">5</span> │         }\n   ╰────\n<span class=\"fg6\">  help: </span>define the idea, or correct the name: neither the mod nor the base game defines it\n",
+          "title": null
+        }
+      ],
+      "fix": false,
+      "group": "definitions",
+      "id": "undefined_idea",
+      "notes": "",
+      "summary": "An idea named that neither the mod nor the base game defines.",
+      "title": "Undefined idea",
+      "what": "Reports an idea that `has_idea`, `add_ideas`, `remove_ideas`, `swap_ideas`, `add_timed_idea`, `modify_timed_idea` or `show_ideas_tooltip` names, where no `common/ideas/*.txt` file of the mod or the base game defines it and no character's advisor has it as its `idea_token`.",
+      "why": "Adding it adds nothing, and `has_idea` on it is never true."
+    },
+    {
+      "applies_to": [],
+      "category": "lint",
+      "examples": [
+        {
+          "after_command": null,
+          "command": "hearty --lint",
+          "files": [
+            {
+              "after": null,
+              "before": "EXA_category = {\n\tEXA_call_elections = {\n\t\tcomplete_effect = {\n\t\t\tactivate_mission = EXA_hold_elections\n\t\t}\n\t}\n}\n",
+              "path": "common/decisions/example.txt"
+            }
+          ],
+          "output": "<span class=\"fg3\">undefined_decision</span>\n\n  <span class=\"fg3\">⚠</span> no decision category `EXA_category` is defined\n   ╭─[<span class=\"fg6 bold underline\">common/decisions/example.txt:1:1</span>]\n <span class=\"dim\">1</span> │ EXA_category = {\n   · <span class=\"fg5 bold\">────────────</span>\n <span class=\"dim\">2</span> │     EXA_call_elections = {\n   ╰────\n<span class=\"fg6\">  help: </span>define the decision category, or correct the name: neither the mod nor the base game defines it\n<span class=\"fg3\">undefined_decision</span>\n\n  <span class=\"fg3\">⚠</span> no decision `EXA_hold_elections` is defined\n   ╭─[<span class=\"fg6 bold underline\">common/decisions/example.txt:4:23</span>]\n <span class=\"dim\">3</span> │         complete_effect = {\n <span class=\"dim\">4</span> │             activate_mission = EXA_hold_elections\n   · <span class=\"fg5 bold\">                               ──────────────────</span>\n <span class=\"dim\">5</span> │         }\n   ╰────\n<span class=\"fg6\">  help: </span>define the decision, or correct the name: neither the mod nor the base game defines it\n",
+          "title": null
+        }
+      ],
+      "fix": false,
+      "group": "definitions",
+      "id": "undefined_decision",
+      "notes": "",
+      "summary": "A decision, mission or decision category named that neither the mod nor the base game defines.",
+      "title": "Undefined decision",
+      "what": "Reports a decision or mission that `activate_decision`, `activate_mission`, `activate_targeted_decision`, `has_decision`, `has_active_mission`, `remove_decision`, `remove_mission`, `remove_targeted_decision`, `remove_decision_on_cooldown`, `add_days_mission_timeout` or a tooltip names, where no `common/decisions/*.txt` file of the mod or the base game defines it; and a decision category that a decisions file puts its decisions in, or that `unlock_decision_category_tooltip` names, where no `common/decisions/categories/*.txt` file defines it.",
+      "why": "An effect on a decision nobody defines does nothing, and a trigger on it is never true. Decisions in a category nobody defines are never shown."
+    },
+    {
+      "applies_to": [],
+      "category": "lint",
+      "examples": [
+        {
+          "after_command": null,
+          "command": "hearty --lint",
+          "files": [
+            {
+              "after": null,
+              "before": "EXA_category = {\n\tEXA_open_trade = {\n\t\tcomplete_effect = {\n\t\t\tadd_opinion_modifier = {\n\t\t\t\ttarget = GER\n\t\t\t\tmodifier = EXA_trade_partner\n\t\t\t}\n\t\t}\n\t}\n}\n",
+              "path": "common/decisions/example.txt"
+            }
+          ],
+          "output": "<span class=\"fg3\">undefined_modifier</span>\n\n  <span class=\"fg3\">⚠</span> no opinion modifier `EXA_trade_partner` is defined\n   ╭─[<span class=\"fg6 bold underline\">common/decisions/example.txt:6:16</span>]\n <span class=\"dim\">5</span> │                 target = GER\n <span class=\"dim\">6</span> │                 modifier = EXA_trade_partner\n   · <span class=\"fg5 bold\">                           ─────────────────</span>\n <span class=\"dim\">7</span> │             }\n   ╰────\n<span class=\"fg6\">  help: </span>define the opinion modifier, or correct the name: neither the mod nor the base game defines it\n",
+          "title": null
+        }
+      ],
+      "fix": false,
+      "group": "definitions",
+      "id": "undefined_modifier",
+      "notes": "",
+      "summary": "An opinion, static or dynamic modifier named that neither the mod nor the base game defines.",
+      "title": "Undefined modifier",
+      "what": "Reports an opinion modifier that `add_opinion_modifier`, `reverse_add_opinion_modifier`, `has_opinion_modifier` or `remove_opinion_modifier` names, where no `common/opinion_modifiers/*.txt` file of the mod or the base game defines it; a static modifier that `add_relation_modifier`, `has_relation_modifier` or `remove_relation_modifier` names, where no `common/modifiers/*.txt` file does; and a dynamic modifier that `add_dynamic_modifier`, `has_dynamic_modifier` or `remove_dynamic_modifier` names, where no `common/dynamic_modifiers/*.txt` file does.",
+      "why": "Adding it adds nothing, and a trigger on it is never true."
+    },
+    {
+      "applies_to": [],
+      "category": "lint",
+      "examples": [
+        {
+          "after_command": null,
+          "command": "hearty --lint",
+          "files": [
+            {
+              "after": null,
+              "before": "add_namespace = example\n\ncountry_event = {\n\tid = example.1\n\thidden = yes\n\n\ttrigger = {\n\t\thas_war = no\n\t\thas_goverment = fascism\n\t}\n\n\timmediate = {\n\t\tadd_political_power = 50\n\t}\n}\n",
+              "path": "events/example.txt"
+            }
+          ],
+          "output": "<span class=\"fg3\">unknown_trigger</span>\n\n  <span class=\"fg3\">⚠</span> no trigger `has_goverment` exists\n    ╭─[<span class=\"fg6 bold underline\">events/example.txt:9:3</span>]\n <span class=\"dim\"> 8</span> │         has_war = no\n <span class=\"dim\"> 9</span> │         has_goverment = fascism\n    · <span class=\"fg5 bold\">        ─────────────</span>\n <span class=\"dim\">10</span> │     }\n    ╰────\n<span class=\"fg6\">  help: </span>correct the name: the base game documents no such trigger, and neither the mod nor the game defines a scripted trigger of that name\n",
+          "title": null
+        }
+      ],
+      "fix": false,
+      "group": "definitions",
+      "id": "unknown_trigger",
+      "notes": "A trigger is known if the game's `documentation/triggers_documentation.md` lists it, if the mod or the game defines a scripted trigger of that name, or if it names a character (a scope), or a building, ideology or resource (whose amount it compares). Control flow and scopes are read as the game reads them, in any case. Not checked: a comparison with `<` or `>`, which may be of a variable; a name made when the game runs; and the fields of a block (an iterator's `limit` or `tooltip`, a `count_triggers`'s `amount`, ...). Where the game's folder has no documentation, triggers aren't looked up.",
+      "summary": "A trigger that neither the game, the mod nor the game's scripted triggers define.",
+      "title": "Unknown trigger",
+      "what": "Reports a key, among the triggers of a block the [lints of script the game misreads](#group-misread) walk, that is no trigger the game knows.",
+      "why": "The game can't check a trigger it doesn't know: it logs an error and the condition is lost. It is usually a misspelling, an effect written among triggers, or a scripted trigger that was renamed or removed."
+    },
+    {
+      "applies_to": [],
+      "category": "lint",
+      "examples": [
+        {
+          "after_command": null,
+          "command": "hearty --lint",
+          "files": [
+            {
+              "after": null,
+              "before": "add_namespace = example\n\ncountry_event = {\n\tid = example.1\n\thidden = yes\n\n\timmediate = {\n\t\tadd_political_power = 50\n\t\tadd_stabilty = 0.05\n\t}\n}\n",
+              "path": "events/example.txt"
+            }
+          ],
+          "output": "<span class=\"fg3\">unknown_effect</span>\n\n  <span class=\"fg3\">⚠</span> no effect `add_stabilty` exists\n    ╭─[<span class=\"fg6 bold underline\">events/example.txt:9:3</span>]\n <span class=\"dim\"> 8</span> │         add_political_power = 50\n <span class=\"dim\"> 9</span> │         add_stabilty = 0.05\n    · <span class=\"fg5 bold\">        ────────────</span>\n <span class=\"dim\">10</span> │     }\n    ╰────\n<span class=\"fg6\">  help: </span>correct the name: the base game documents no such effect, and neither the mod nor the game defines a scripted effect of that name\n",
+          "title": null
+        }
+      ],
+      "fix": false,
+      "group": "definitions",
+      "id": "unknown_effect",
+      "notes": "An effect is known if the game's `documentation/effects_documentation.md` lists it, if the mod or the game defines a scripted effect of that name, or if it names a character (a scope). Control flow and scopes are read as the game reads them, in any case. Not checked: a name made when the game runs, the buckets of a `random_list` (whose weight may be a variable) and the fields of a block (an iterator's `limit`, a `random`'s `chance`, an option's `name`, ...). Where the game's folder has no documentation, effects aren't looked up.",
+      "summary": "An effect that neither the game, the mod nor the game's scripted effects define.",
+      "title": "Unknown effect",
+      "what": "Reports a key, among the effects of a block the [lints of script the game misreads](#group-misread) walk, that is no effect the game knows.",
+      "why": "The game can't run an effect it doesn't know: it logs an error and the change never happens. It is usually a misspelling, a trigger or a field written among effects (`days = 20` beside an event rather than in it), or a scripted effect that was renamed or removed."
+    },
+    {
+      "applies_to": [],
+      "category": "lint",
+      "examples": [
+        {
+          "after_command": null,
+          "command": "hearty --lint",
+          "files": [
+            {
+              "after": null,
+              "before": "﻿l_english:\n example.1.t:0 \"The [ROOT.GetAdjective] Crisis\"\n example.1.d:0 \"[ROOT.GetNmae] faces [GetCrisisName].\"\n",
+              "path": "localisation/english/example_l_english.yml"
+            },
+            {
+              "after": null,
+              "before": "defined_text = {\n\tname = GetCrisisName\n\ttext = {\n\t\tlocalization_key = example_crisis_name\n\t}\n}\n",
+              "path": "common/scripted_localisation/example.txt"
+            }
+          ],
+          "output": "<span class=\"fg3\">unknown_loc_command</span>\n\n  <span class=\"fg3\">⚠</span> no localisation command `GetNmae` exists\n   ╭─[<span class=\"fg6 bold underline\">localisation/english/example_l_english.yml:3:23</span>]\n <span class=\"dim\">2</span> │  example.1.t:0 &quot;The [ROOT.GetAdjective] Crisis&quot;\n <span class=\"dim\">3</span> │  example.1.d:0 &quot;[ROOT.GetNmae] faces [GetCrisisName].&quot;\n   · <span class=\"fg5 bold\">                      ───────</span>\n   ╰────\n<span class=\"fg6\">  help: </span>correct the name: the base game documents no such localisation object, and neither the mod nor the game defines scripted localisation (`defined_text`) of that name\n",
+          "title": null
+        }
+      ],
+      "fix": false,
+      "group": "definitions",
+      "id": "unknown_loc_command",
+      "notes": "A command is known if the game's `documentation/loc_objects_documentation.md` lists it, or if the mod or the game defines scripted localisation (`defined_text`, in `common/scripted_localisation`) of that name, in any case. Only the name a command ends with is looked up: what comes before it names a scope, which may be a country tag, a state, an event target or a variable. Not checked: a variable (`[?x]`), a command built with `$KEY$` or `@`, and a plain word in brackets, all lowercase or uppercase or capitalised (`[TODO]`, `[Redacted]`), which may be text meant to be shown. Every language's files are checked. Where the game's folder has no documentation, commands aren't looked up.",
+      "summary": "A localisation command that the game doesn't document and no scripted localisation defines.",
+      "title": "Unknown localisation command",
+      "what": "Reports the name of a command in square brackets in a localisation value, `GetNmae` of `[ROOT.GetNmae]`, that is neither a localisation object the game knows nor scripted localisation.",
+      "why": "The game can't evaluate a command it doesn't know, so players see an error in place of the text. It is usually a misspelling, a command that only exists in another Paradox game, scripted localisation that was renamed or removed (often left behind in translations), or a localisation key written in brackets, which only `$KEY$` nests."
+    },
+    {
+      "applies_to": [],
+      "category": "lint",
+      "examples": [
+        {
+          "after_command": null,
+          "command": "hearty --lint",
+          "files": [
+            {
+              "after": null,
+              "before": "EXA_is_at_peace = {\n\thas_war = no\n}\n",
+              "path": "common/scripted_triggers/a.txt"
+            },
+            {
+              "after": null,
+              "before": "EXA_is_at_peace = {\n\thas_war = no\n\thas_civil_war = no\n}\n",
+              "path": "common/scripted_triggers/b.txt"
+            }
+          ],
+          "output": "<span class=\"fg3\">duplicate_definition</span>\n\n  <span class=\"fg3\">⚠</span> the scripted trigger `EXA_is_at_peace` is defined already, in common/scripted_triggers/a.txt\n   ╭─[<span class=\"fg6 bold underline\">common/scripted_triggers/b.txt:1:1</span>]\n <span class=\"dim\">1</span> │ EXA_is_at_peace = {\n   · <span class=\"fg5 bold\">───────────────</span>\n <span class=\"dim\">2</span> │     has_war = no\n   ╰────\n<span class=\"fg6\">  help: </span>remove or rename one of them: only one takes effect\n",
+          "title": null
+        }
+      ],
+      "fix": false,
+      "group": "definitions",
+      "id": "duplicate_definition",
+      "notes": "Each definition after the first, in path order, is reported. The base game's definitions aren't counted: a mod overriding them is how it changes the game. Nor are advisors' `idea_token`s, which a character's roles may share. This lint runs whether or not the game is found.",
+      "summary": "An event, focus, idea, decision, decision category, modifier, scripted effect or scripted trigger the mod defines twice.",
+      "title": "Duplicate definition",
+      "what": "Reports a name the mod defines again: an event's `id`, a focus's `id` in a focus tree or a shared or joint focus, an idea, a decision, a decision category, an opinion, static or dynamic modifier, a scripted effect or a scripted trigger that another definition of the same kind, in the same file or another, has already.",
+      "why": "Only one of them takes effect, and which depends on the order the game reads the files in: the other is dead code, or a copy that was meant to be renamed."
     },
     {
       "applies_to": [],
@@ -872,11 +1413,70 @@ window.HEARTY = {
       "fix": false,
       "group": "descriptor",
       "id": "descriptor_duplicate_key",
-      "notes": "`replace_path` may repeat, and is never reported.",
+      "notes": "`replace_path` may repeat; the same path twice is [Duplicate replace_path](#duplicate_replace_path).",
       "summary": "A key that `descriptor.mod` gives more than once.",
       "title": "Duplicate key in descriptor.mod",
       "what": "Reports a key that `descriptor.mod` gives twice or more, such as two `name`s.",
       "why": "Only one of the values can take effect, so the others are at best dead weight, and which one wins is easy to get wrong."
+    },
+    {
+      "applies_to": [],
+      "category": "lint",
+      "examples": [
+        {
+          "after_command": null,
+          "command": "hearty --lint",
+          "files": [
+            {
+              "after": null,
+              "before": "version=\"1.0\"\nname=\"Example Mod\"\nreplace_path=\"common/ideas\"\nreplace_path=\"history/states\"\nreplace_path=\"common/ideas/\"\nsupported_version=\"1.17.*\"\n",
+              "path": "descriptor.mod"
+            }
+          ],
+          "output": "  <span class=\"fg3\">⚠</span> replace_path &quot;common/ideas&quot; appears more than once in descriptor.mod.\n   ╭─[<span class=\"fg6 bold underline\">descriptor.mod:5:14</span>]\n <span class=\"dim\">4</span> │ replace_path=&quot;history/states&quot;\n <span class=\"dim\">5</span> │ replace_path=&quot;common/ideas/&quot;\n   · <span class=\"fg5 bold\">             ───────┬───────</span>\n   ·                     <span class=\"fg5 bold\">╰── </span><span class=\"fg5 bold\">replaced already</span>\n <span class=\"dim\">6</span> │ supported_version=&quot;1.17.*&quot;\n   ╰────\n",
+          "title": null
+        }
+      ],
+      "fix": false,
+      "group": "descriptor",
+      "id": "duplicate_replace_path",
+      "notes": "Paths are compared without the slashes around them, as the game reads them, so `common/ideas` and `common/ideas/` are the same folder.",
+      "summary": "A folder that `replace_path` replaces twice.",
+      "title": "Duplicate replace_path",
+      "what": "Reports a `replace_path` that `descriptor.mod`, or a launcher `.mod` file beside it, gives twice.",
+      "why": "The second does nothing the first didn't, and a list with repeats is harder to keep in step with the launcher file's."
+    },
+    {
+      "applies_to": [],
+      "category": "lint",
+      "examples": [
+        {
+          "after_command": null,
+          "command": "hearty --lint",
+          "files": [
+            {
+              "after": null,
+              "before": "version=\"1.0\"\nname=\"Example Mod\"\nreplace_path=\"common/ideas\"\nreplace_path=\"history/states\"\nsupported_version=\"1.17.*\"\n",
+              "path": "descriptor.mod"
+            },
+            {
+              "after": null,
+              "before": "version=\"1.0\"\nname=\"Example Mod\"\nreplace_path=\"common/ideas\"\nsupported_version=\"1.17.*\"\npath=\"mod/example\"\n",
+              "path": "example.mod"
+            }
+          ],
+          "output": "  <span class=\"fg3\">⚠</span> replace_path &quot;history/states&quot; is in descriptor.mod but not in example.mod.\n   ╭─[<span class=\"fg6 bold underline\">descriptor.mod:4:14</span>]\n <span class=\"dim\">3</span> │ replace_path=&quot;common/ideas&quot;\n <span class=\"dim\">4</span> │ replace_path=&quot;history/states&quot;\n   · <span class=\"fg5 bold\">             ────────┬───────</span>\n   ·                      <span class=\"fg5 bold\">╰── </span><span class=\"fg5 bold\">not in example.mod</span>\n <span class=\"dim\">5</span> │ supported_version=&quot;1.17.*&quot;\n   ╰────\n",
+          "title": null
+        }
+      ],
+      "fix": false,
+      "group": "descriptor",
+      "id": "replace_path_mismatch",
+      "notes": "Every `.mod` file in the mod's folder but `descriptor.mod` is taken for a launcher file. Paths are compared as in [Duplicate replace_path](#duplicate_replace_path).",
+      "summary": "A `replace_path` that `descriptor.mod` and a launcher `.mod` file beside it don't both give.",
+      "title": "replace_path out of step",
+      "what": "Compares the `replace_path`s of `descriptor.mod` with those of each other `.mod` file in the mod's folder, a launcher file kept there to copy into the game's `mod` folder, and reports each path that only one of them gives.",
+      "why": "The launcher reads the `.mod` file in the game's `mod` folder and Steam reads `descriptor.mod`, so a path in only one makes the mod load different files, and fail the multiplayer checksum, depending on how it was started."
     },
     {
       "applies_to": [],
@@ -906,6 +1506,775 @@ window.HEARTY = {
       "why": "The launcher warns players that a mod made for another version of the game may not work, which puts them off a mod that works fine; an up-to-date `supported_version` also tells them it's maintained."
     },
     {
+      "applies_to": [],
+      "category": "lint",
+      "examples": [
+        {
+          "after_command": null,
+          "command": "hearty --lint",
+          "files": [
+            {
+              "after": null,
+              "before": "EXA_ready_for_war = {\n\tis_at_war = no\n\tstability > 0.5\n}\n",
+              "path": "common/scripted_triggers/example.txt"
+            }
+          ],
+          "output": "<span class=\"fg3\">misnamed</span>\n\n  <span class=\"fg3\">⚠</span> `is_at_war` isn't a trigger, so the game ignores it\n   ╭─[<span class=\"fg6 bold underline\">common/scripted_triggers/example.txt:2:2</span>]\n <span class=\"dim\">1</span> │ EXA_ready_for_war = {\n <span class=\"dim\">2</span> │     is_at_war = no\n   · <span class=\"fg5 bold\">    ─────────</span>\n <span class=\"dim\">3</span> │     stability &gt; 0.5\n   ╰────\n<span class=\"fg6\">  help: </span>use `has_war`, or run `hearty --fix`\n<span class=\"fg3\">misnamed</span>\n\n  <span class=\"fg3\">⚠</span> `stability` isn't a trigger, so the game ignores it\n   ╭─[<span class=\"fg6 bold underline\">common/scripted_triggers/example.txt:3:2</span>]\n <span class=\"dim\">2</span> │     is_at_war = no\n <span class=\"dim\">3</span> │     stability &gt; 0.5\n   · <span class=\"fg5 bold\">    ─────────</span>\n <span class=\"dim\">4</span> │ }\n   ╰────\n<span class=\"fg6\">  help: </span>use `has_stability`, or run `hearty --fix`\n",
+          "title": null
+        },
+        {
+          "after_command": "hearty --fix",
+          "command": "hearty --fix",
+          "files": [
+            {
+              "after": "EXA_ready_for_war = {\n\thas_war = no\n\thas_stability > 0.5\n}\n",
+              "before": "EXA_ready_for_war = {\n\tis_at_war = no\n\tstability > 0.5\n}\n",
+              "path": "common/scripted_triggers/example.txt"
+            }
+          ],
+          "output": "Fixed 1 file:\n  common/scripted_triggers/example.txt  +2  -2  (2 misnamed triggers renamed)\n1 file changed, 2 insertions(+), 2 deletions(-)\nChanges: 2 misnamed triggers renamed\n",
+          "title": null
+        }
+      ],
+      "fix": true,
+      "group": "misread",
+      "id": "misnamed",
+      "notes": "Only blocks the game reads as triggers or runs as effects are checked (see [where triggers and effects are](#group-misread)), so a variable named `stability` in `check_variable` is fine, as is the effect `army_experience = 10`. [`--fix`](#--fix) renames a trigger whose meaning is certain; the misnamed iterators go through other states than the name says, so they are only reported.",
+      "summary": "A trigger or effect under a name that isn't one, from a list of common mix-ups.",
+      "title": "Misnamed trigger or effect",
+      "what": "Reports these triggers and effects, which the game doesn't know, with the one meant:\n\n- triggers: `is_at_war` (`has_war`); `stability`, `war_support`, `political_power`, `manpower`, `army_experience`, `navy_experience`, `air_experience`, `legitimacy` and `fuel` (`has_stability` and so on); `has_command_power`, `has_threat` and `has_surrender_progress` (`command_power`, `threat`, `surrender_progress`); `any_owned_controlled_state` (`any_controlled_state`); `is_in_faction` given a country (`is_in_faction_with`);\n- effects: `event_country`, `event_news` and `event_state` (`country_event` and so on); `every_owned_controlled_state` (`every_controlled_state`).",
+      "why": "The game ignores a trigger or effect it doesn't know, usually without a word in `error.log`, so the block does less than it says."
+    },
+    {
+      "applies_to": [],
+      "category": "lint",
+      "examples": [
+        {
+          "after_command": "hearty --fix",
+          "command": "hearty --fix",
+          "files": [
+            {
+              "after": "EXA_reward = {\n\tif = {\n\t\tlimit = { has_war = yes }\n\t\tadd_war_support = 0.05\n\t}\n\telse_if = {\n\t\tlimit = { has_stability < 0.5 }\n\t\tadd_stability = 0.05\n\t}\n}\n",
+              "before": "EXA_reward = {\n\tif = {\n\t\tlimit = { has_war = yes }\n\t\tadd_war_support = 0.05\n\t}\n\telse = {\n\t\tlimit = { has_stability < 0.5 }\n\t\tadd_stability = 0.05\n\t}\n}\n",
+              "path": "common/scripted_effects/example.txt"
+            }
+          ],
+          "output": "Fixed 1 file:\n  common/scripted_effects/example.txt  +1  -1  (1 else made an else_if)\n1 file changed, 1 insertion(+), 1 deletion(-)\nChanges: 1 else made an else_if\n",
+          "title": null
+        }
+      ],
+      "fix": true,
+      "group": "misread",
+      "id": "limit_in_else",
+      "notes": "[`--fix`](#--fix) makes the branch an `else_if`, which is what a `limit` there means.",
+      "summary": "A `limit` in an `else`.",
+      "title": "limit in else",
+      "what": "Reports a `limit` in an `else` block, of effects or of triggers.",
+      "why": "An `else` runs when no branch before it did; it has no condition of its own. The game logs an error for the `limit` rather than make the branch conditional."
+    },
+    {
+      "applies_to": [],
+      "category": "lint",
+      "examples": [
+        {
+          "after_command": null,
+          "command": "hearty --lint",
+          "files": [
+            {
+              "after": null,
+              "before": "EXA_reward = {\n\tif = {\n\t\tlimit = { NOT = { EXA_is_ready } }\n\t\tadd_political_power = 50\n\t}\n}\n",
+              "path": "common/scripted_effects/example.txt"
+            }
+          ],
+          "output": "<span class=\"fg3\">bare_word</span>\n\n  <span class=\"fg3\">⚠</span> `EXA_is_ready` stands alone: a trigger or effect needs a value, so the game ignores it\n   ╭─[<span class=\"fg6 bold underline\">common/scripted_effects/example.txt:3:21</span>]\n <span class=\"dim\">2</span> │     if = {\n <span class=\"dim\">3</span> │         limit = { NOT = { EXA_is_ready } }\n   · <span class=\"fg5 bold\">                          ────────────</span>\n <span class=\"dim\">4</span> │         add_political_power = 50\n   ╰────\n<span class=\"fg6\">  help: </span>give it a value, as in `EXA_is_ready = yes`\n",
+          "title": null
+        }
+      ],
+      "fix": false,
+      "group": "misread",
+      "id": "bare_word",
+      "notes": "Lists in the arguments of a trigger or effect (`add_ideas = { a b }`) are not checked: only blocks the game reads as triggers or runs as effects are.",
+      "summary": "A lone word where a trigger or effect belongs.",
+      "title": "Lone word",
+      "what": "Reports a word with no `=` and no value in a block of triggers or effects, such as `EXA_is_ready` for `EXA_is_ready = yes`, and a quoted string standing alone there, which is usually what is left when a quote inside a quoted string ends it early.",
+      "why": "A trigger or effect needs a value: the game skips a lone word."
+    },
+    {
+      "applies_to": [],
+      "category": "lint",
+      "examples": [
+        {
+          "after_command": "hearty --fix",
+          "command": "hearty --fix",
+          "files": [
+            {
+              "after": "EXA_has_enough_reserves = {\n\tcheck_variable = { var = EXA_reserves value = 5 compare = greater_than_or_equals }\n}\n",
+              "before": "EXA_has_enough_reserves = {\n\tcheck_variable = { EXA_reserves >= 5 }\n}\n",
+              "path": "common/scripted_triggers/example.txt"
+            }
+          ],
+          "output": "Fixed 1 file:\n  common/scripted_triggers/example.txt  +1  -1  (1 comparison rewritten)\n1 file changed, 1 insertion(+), 1 deletion(-)\nChanges: 1 comparison rewritten\n",
+          "title": null
+        }
+      ],
+      "fix": true,
+      "group": "misread",
+      "id": "variable_comparison",
+      "notes": "[`--fix`](#--fix) writes the long form when the `check_variable` holds just the comparison.",
+      "summary": "`>=` or `<=` in the short form of `check_variable`.",
+      "title": "Variable comparison",
+      "what": "Reports `check_variable = { x >= 5 }` and `check_variable = { x <= 5 }`. The short form takes `=`, `<` and `>`, as the game's documentation lists; for the others, write the long form, `check_variable = { var = x value = 5 compare = greater_than_or_equals }`.",
+      "why": "The short form never matches with `>=` or `<=`, so the trigger is never true."
+    },
+    {
+      "applies_to": [],
+      "category": "lint",
+      "examples": [
+        {
+          "after_command": null,
+          "command": "hearty --lint",
+          "files": [
+            {
+              "after": null,
+              "before": "EXA_count_reserves = {\n\tset_variable = { var = EXA_reserves value = EXA_base add = 3 }\n}\n",
+              "path": "common/scripted_effects/example.txt"
+            }
+          ],
+          "output": "<span class=\"fg3\">math_beside_value</span>\n\n  <span class=\"fg3\">⚠</span> `add` beside `value` isn't arithmetic, so `set_variable` ignores it\n   ╭─[<span class=\"fg6 bold underline\">common/scripted_effects/example.txt:2:55</span>]\n <span class=\"dim\">1</span> │ EXA_count_reserves = {\n <span class=\"dim\">2</span> │     set_variable = { var = EXA_reserves value = EXA_base add = 3 }\n   · <span class=\"fg5 bold\">                                                         ───────</span>\n <span class=\"dim\">3</span> │ }\n   ╰────\n<span class=\"fg6\">  help: </span>put the arithmetic inside the value: `value = { value = .. add = .. }`\n",
+          "title": null
+        }
+      ],
+      "fix": false,
+      "group": "misread",
+      "id": "math_beside_value",
+      "notes": "",
+      "summary": "Arithmetic beside a variable effect's `value`, rather than in it.",
+      "title": "Arithmetic beside value",
+      "what": "Reports `add`, `subtract`, `multiply`, `divide`, `modulo`, `min` or `max` beside the `value` of `set_variable` and the other effects that set or change a variable. The arithmetic goes inside the value: `value = { value = EXA_base add = 3 }`.",
+      "why": "The effect takes `var`, `value` and `tooltip`, and ignores the rest: the arithmetic doesn't happen."
+    },
+    {
+      "applies_to": [],
+      "category": "lint",
+      "examples": [
+        {
+          "after_command": null,
+          "command": "hearty --lint",
+          "files": [
+            {
+              "after": null,
+              "before": "EXA_is_stable = {\n\thas_stability > 50\n}\n",
+              "path": "common/scripted_triggers/example.txt"
+            }
+          ],
+          "output": "<span class=\"fg3\">fraction_scale</span>\n\n  <span class=\"fg3\">⚠</span> `has_stability` is a value from 0 to 1, so it is never 50\n   ╭─[<span class=\"fg6 bold underline\">common/scripted_triggers/example.txt:2:2</span>]\n <span class=\"dim\">1</span> │ EXA_is_stable = {\n <span class=\"dim\">2</span> │     has_stability &gt; 50\n   · <span class=\"fg5 bold\">    ──────────────────</span>\n <span class=\"dim\">3</span> │ }\n   ╰────\n<span class=\"fg6\">  help: </span>write a fraction: 0.5 is 50%\n",
+          "title": null
+        }
+      ],
+      "fix": false,
+      "group": "misread",
+      "id": "fraction_scale",
+      "notes": "Only numbers written out are checked, not variables. The game's documentation says `threat` is a value from 0 to 1 too, but vanilla compares it with percentages as often, so it isn't checked.",
+      "summary": "`has_stability` or `has_war_support` compared with a percentage.",
+      "title": "Percentage for a fraction",
+      "what": "Reports `has_stability` and `has_war_support` compared with a number over 1. Stability and war support go from 0 to 1 (0.5 is 50%).",
+      "why": "No stability is over 1, so `has_stability > 50` is never true, and `has_stability < 50` always is."
+    },
+    {
+      "applies_to": [],
+      "category": "lint",
+      "examples": [
+        {
+          "after_command": null,
+          "command": "hearty --lint",
+          "files": [
+            {
+              "after": null,
+              "before": "EXA_reward = {\n\tadd_stability = 5\n}\n",
+              "path": "common/scripted_effects/example.txt"
+            }
+          ],
+          "output": "<span class=\"fg3\">stat_effect_magnitude</span>\n\n  <span class=\"fg3\">⚠</span> `add_stability` takes a fraction (0.05 is 5%), so 5 is 500%, past the cap of 100%\n   ╭─[<span class=\"fg6 bold underline\">common/scripted_effects/example.txt:2:2</span>]\n <span class=\"dim\">1</span> │ EXA_reward = {\n <span class=\"dim\">2</span> │     add_stability = 5\n   · <span class=\"fg5 bold\">    ─────────────────</span>\n <span class=\"dim\">3</span> │ }\n   ╰────\n<span class=\"fg6\">  help: </span>write a fraction: 5% is 0.05\n",
+          "title": null
+        }
+      ],
+      "fix": false,
+      "group": "misread",
+      "id": "stat_effect_magnitude",
+      "notes": "Only numbers written out are checked, not variables. Vanilla writes these effects with fractions over 4,000 times, and with a percentage once.",
+      "summary": "`add_stability`, `add_war_support`, `set_stability` or `set_war_support` given a percentage.",
+      "title": "Percentage for a stat effect",
+      "what": "Reports `add_stability`, `add_war_support`, `set_stability` and `set_war_support` given a number over 1, or under -1. They take fractions: `add_stability = 0.05` adds 5%.",
+      "why": "`add_stability = 5` adds 500%, which the cap of 100% hides: the effect does far more than the 5% meant."
+    },
+    {
+      "applies_to": [],
+      "category": "lint",
+      "examples": [
+        {
+          "after_command": null,
+          "command": "hearty --lint",
+          "files": [
+            {
+              "after": null,
+              "before": "EXA_clamp_reserves = {\n\tclamp_variable = { var = EXA_reserves min = 10 max = 0 }\n}\n",
+              "path": "common/scripted_effects/example.txt"
+            }
+          ],
+          "output": "<span class=\"fg3\">clamp_bounds</span>\n\n  <span class=\"fg3\">⚠</span> `clamp_variable` has a `min` of 10 above its `max` of 0\n   ╭─[<span class=\"fg6 bold underline\">common/scripted_effects/example.txt:2:2</span>]\n <span class=\"dim\">1</span> │ EXA_clamp_reserves = {\n <span class=\"dim\">2</span> │     clamp_variable = { var = EXA_reserves min = 10 max = 0 }\n   · <span class=\"fg5 bold\">    ────────────────────────────────────────────────────────</span>\n <span class=\"dim\">3</span> │ }\n   ╰────\n<span class=\"fg6\">  help: </span>swap them: the variable always ends up at `min`\n",
+          "title": null
+        }
+      ],
+      "fix": false,
+      "group": "misread",
+      "id": "clamp_bounds",
+      "notes": "Only numbers written out are checked, not variables.",
+      "summary": "A `clamp_variable` whose `min` is above its `max`.",
+      "title": "Clamp bounds",
+      "what": "Reports `clamp_variable` and `clamp_temp_variable` whose `min` is a number above its `max`.",
+      "why": "The game takes the larger of the variable and `min` after the smaller of it and `max`, so the variable always ends up at `min`."
+    },
+    {
+      "applies_to": [],
+      "category": "lint",
+      "examples": [
+        {
+          "after_command": null,
+          "command": "hearty --lint",
+          "files": [
+            {
+              "after": null,
+              "before": "EXA_spend_reserves = {\n\twhile_loop_effect = {\n\t\tlimit = { check_variable = { EXA_reserves > 0 } }\n\t\tmax_iterations = 10\n\t\tsubtract_from_variable = { EXA_reserves = 1 }\n\t}\n}\n",
+              "path": "common/scripted_effects/example.txt"
+            }
+          ],
+          "output": "<span class=\"fg3\">effect_argument</span>\n\n  <span class=\"fg3\">⚠</span> `while_loop_effect` has no `max_iterations`: the game stops every loop after 1,000 iterations\n   ╭─[<span class=\"fg6 bold underline\">common/scripted_effects/example.txt:4:3</span>]\n <span class=\"dim\">3</span> │         limit = { check_variable = { EXA_reserves &gt; 0 } }\n <span class=\"dim\">4</span> │         max_iterations = 10\n   · <span class=\"fg5 bold\">        ───────────────────</span>\n <span class=\"dim\">5</span> │         subtract_from_variable = { EXA_reserves = 1 }\n   ╰────\n<span class=\"fg6\">  help: </span>remove it, and end the loop with its `limit` or `break`\n",
+          "title": null
+        }
+      ],
+      "fix": false,
+      "group": "misread",
+      "id": "effect_argument",
+      "notes": "",
+      "summary": "An argument an effect doesn't take, or of the wrong kind.",
+      "title": "Effect argument",
+      "what": "Reports `max_iterations` in a `while_loop_effect`, which has no such field (the game stops every loop after 1,000 iterations), and a `random_select_amount` that isn't a whole number.",
+      "why": "The effect ignores the argument, so it doesn't do what the argument says."
+    },
+    {
+      "applies_to": [],
+      "category": "lint",
+      "examples": [
+        {
+          "after_command": null,
+          "command": "hearty --lint",
+          "files": [
+            {
+              "after": null,
+              "before": "focus_tree = {\n\tid = EXA_focus_tree\n\n\tfocus = {\n\t\tid = EXA_army_reform\n\t\trelative_position_id = EXA_national_plan\n\t\tx = -1\n\t\ty = 1\n\t\tcost = 10\n\t}\n\n\tfocus = {\n\t\tid = EXA_national_plan\n\t\tx = 5\n\t\ty = 0\n\t\tcost = 10\n\t}\n}\n",
+              "path": "common/national_focus/example.txt"
+            }
+          ],
+          "output": "<span class=\"fg3\">out_of_order</span>\n\n  <span class=\"fg3\">⚠</span> this focus is placed relative to `EXA_national_plan`, which comes later in the file: the game places focuses in file order\n   ╭─[<span class=\"fg6 bold underline\">common/national_focus/example.txt:6:3</span>]\n <span class=\"dim\">5</span> │         id = EXA_army_reform\n <span class=\"dim\">6</span> │         relative_position_id = EXA_national_plan\n   · <span class=\"fg5 bold\">        ────────────────────────────────────────</span>\n <span class=\"dim\">7</span> │         x = -1\n   ╰────\n<span class=\"fg6\">  help: </span>move this focus after it (`hearty --format` sorts focuses so)\n",
+          "title": null
+        }
+      ],
+      "fix": false,
+      "group": "logic",
+      "id": "out_of_order",
+      "notes": "[Focus sorting](#sort_focuses) puts each focus after the focus it is placed relative to, so this is only left in a file `--format` can't sort.",
+      "summary": "A focus placed relative to a focus later in its file.",
+      "title": "Focus before its position",
+      "what": "Reports a focus whose `relative_position_id` names a focus that comes later in the same file.",
+      "why": "The game places focuses in file order, so the later focus has no position yet: in vanilla, no focus comes before the focus it is placed by."
+    },
+    {
+      "applies_to": [],
+      "category": "lint",
+      "examples": [
+        {
+          "after_command": null,
+          "command": "hearty --lint",
+          "files": [
+            {
+              "after": null,
+              "before": "EXA_is_pacific_power = {\n\ttag = USA\n\ttag = CHI\n}\n",
+              "path": "common/scripted_triggers/example.txt"
+            }
+          ],
+          "output": "<span class=\"fg3\">contradictory_and</span>\n\n  <span class=\"fg3\">⚠</span> `tag` can't be both `USA` and `CHI`, so these triggers are never all true\n   ╭─[<span class=\"fg6 bold underline\">common/scripted_triggers/example.txt:3:2</span>]\n <span class=\"dim\">2</span> │     tag = USA\n <span class=\"dim\">3</span> │     tag = CHI\n   · <span class=\"fg5 bold\">    ─────────</span>\n <span class=\"dim\">4</span> │ }\n   ╰────\n<span class=\"fg6\">  help: </span>to accept either, put both in an `OR`\n",
+          "title": null
+        }
+      ],
+      "fix": false,
+      "group": "logic",
+      "id": "contradictory_and",
+      "notes": "Not in `OR`, `NOT` or `count_triggers`, and only for values written out: `tag = ROOT` may be either.",
+      "summary": "Two values of a trigger with one value, where both must be true.",
+      "title": "Contradictory triggers",
+      "what": "Reports two different values of `tag`, `original_tag`, `has_government` or `has_country_leader_ideology` in one block whose triggers must all be true. To accept either, put them in an `OR`.",
+      "why": "A country has one tag and one government, so the block is never true."
+    },
+    {
+      "applies_to": [],
+      "category": "lint",
+      "examples": [
+        {
+          "after_command": null,
+          "command": "hearty --lint",
+          "files": [
+            {
+              "after": null,
+              "before": "EXA_reward = {\n\tif = {\n\t\tlimit = { has_army_experience > 50 }\n\t\tadd_political_power = 50\n\t}\n\telse_if = {\n\t\tlimit = { has_army_experience > 100 }\n\t\tadd_political_power = 100\n\t}\n}\n",
+              "path": "common/scripted_effects/example.txt"
+            }
+          ],
+          "output": "<span class=\"fg3\">shadowed_branch</span>\n\n  <span class=\"fg3\">⚠</span> this `else_if` never runs: whenever its `limit` is true, the `limit` of a branch above it is too, and the first branch that matches wins\n   ╭─[<span class=\"fg6 bold underline\">common/scripted_effects/example.txt:6:2</span>]\n <span class=\"dim\">5</span> │     }\n <span class=\"dim\">6</span> │     else_if = {\n   · <span class=\"fg5 bold\">    ───────</span>\n <span class=\"dim\">7</span> │         limit = { has_army_experience &gt; 100 }\n   ╰────\n<span class=\"fg6\">  help: </span>put the narrower branch first\n",
+          "title": null
+        }
+      ],
+      "fix": false,
+      "group": "logic",
+      "id": "shadowed_branch",
+      "notes": "A `limit` implies an earlier one when it holds each of that one's triggers, or a comparison with a number strictly past the earlier one's (`> 100` past `> 50`). Some triggers read `>` as `>=`, so an equal number isn't counted.",
+      "summary": "An `else_if` that never runs, because an earlier branch catches everything it would.",
+      "title": "Shadowed branch",
+      "what": "Reports an `else_if` whose `limit` is only true when the `limit` of a branch before it in the same chain is too.",
+      "why": "The first branch whose `limit` is true runs, so the `else_if` never does. Usually the branches are in the wrong order, or a `limit` was copied without changing it."
+    },
+    {
+      "applies_to": [],
+      "category": "lint",
+      "examples": [
+        {
+          "after_command": null,
+          "command": "hearty --lint",
+          "files": [
+            {
+              "after": null,
+              "before": "EXA_can_surrender = {\n\tOR = {\n\t\tis_ai = yes\n\t\tis_ai = no\n\t}\n}\n",
+              "path": "common/scripted_triggers/example.txt"
+            }
+          ],
+          "output": "<span class=\"fg3\">tautological_or</span>\n\n  <span class=\"fg3\">⚠</span> this `OR` has both `is_ai = yes` and `is_ai = no`, so it is always true\n   ╭─[<span class=\"fg6 bold underline\">common/scripted_triggers/example.txt:2:2</span>]\n <span class=\"dim\">1</span> │     EXA_can_surrender = {\n <span class=\"dim\">2</span> │ <span class=\"fg5 bold\">╭</span><span class=\"fg5 bold\">─</span><span class=\"fg5 bold\">▶</span>     OR = {\n <span class=\"dim\">3</span> │ <span class=\"fg5 bold\">│</span>           is_ai = yes\n <span class=\"dim\">4</span> │ <span class=\"fg5 bold\">│</span>           is_ai = no\n <span class=\"dim\">5</span> │ <span class=\"fg5 bold\">╰</span><span class=\"fg5 bold\">─</span><span class=\"fg5 bold\">▶</span>     }\n <span class=\"dim\">6</span> │     }\n   ╰────\n<span class=\"fg6\">  help: </span>check which of its triggers was meant\n",
+          "title": null
+        }
+      ],
+      "fix": false,
+      "group": "logic",
+      "id": "tautological_or",
+      "notes": "",
+      "summary": "An `OR` that is always true.",
+      "title": "Always-true OR",
+      "what": "Reports an `OR` holding one trigger set both to `yes` and to `no`.",
+      "why": "One of the two is always true, so the `OR` is too: usually one of them was meant to be another trigger."
+    },
+    {
+      "applies_to": [],
+      "category": "lint",
+      "examples": [
+        {
+          "after_command": null,
+          "command": "hearty --lint",
+          "files": [
+            {
+              "after": null,
+              "before": "EXA_has_city = {\n\tOR = {\n\t\thas_state_category = town\n\t\thas_state_category = city\n\t\thas_state_category = town\n\t}\n}\n",
+              "path": "common/scripted_triggers/example.txt"
+            }
+          ],
+          "output": "<span class=\"fg3\">duplicate_condition</span>\n\n  <span class=\"fg3\">⚠</span> this trigger is written twice in the same block, so one of them does nothing\n   ╭─[<span class=\"fg6 bold underline\">common/scripted_triggers/example.txt:5:3</span>]\n <span class=\"dim\">4</span> │         has_state_category = city\n <span class=\"dim\">5</span> │         has_state_category = town\n   · <span class=\"fg5 bold\">        ─────────────────────────</span>\n <span class=\"dim\">6</span> │     }\n   ╰────\n<span class=\"fg6\">  help: </span>remove it, or write the trigger that was meant\n",
+          "title": null
+        }
+      ],
+      "fix": false,
+      "group": "logic",
+      "id": "duplicate_condition",
+      "notes": "Triggers compare as the game reads them, whatever their spacing. Not in `count_triggers`, where a trigger written twice counts twice, nor among effects, which may run twice.",
+      "summary": "A trigger written twice in one block.",
+      "title": "Duplicate trigger",
+      "what": "Reports a trigger written twice in one block of triggers.",
+      "why": "The second changes nothing, and is usually a copy that was meant to be changed."
+    },
+    {
+      "applies_to": [],
+      "category": "lint",
+      "examples": [
+        {
+          "after_command": null,
+          "command": "hearty --lint",
+          "files": [
+            {
+              "after": null,
+              "before": "add_namespace = example\n\ncountry_event = {\n\tid = example.1\n\thidden = yes\n\tis_triggered_only = yes\n\n\timmediate = {\n\t\tadd_political_power = 1\n\t\tcountry_event = example.1\n\t}\n}\n",
+              "path": "events/example.txt"
+            }
+          ],
+          "output": "<span class=\"fg3\">self_firing_event</span>\n\n  <span class=\"fg3\">⚠</span> event `example.1` fires itself from its `immediate` with no delay, every time, so it never stops\n    ╭─[<span class=\"fg6 bold underline\">events/example.txt:10:3</span>]\n <span class=\"dim\"> 9</span> │         add_political_power = 1\n <span class=\"dim\">10</span> │         country_event = example.1\n    · <span class=\"fg5 bold\">        ─────────────────────────</span>\n <span class=\"dim\">11</span> │     }\n    ╰────\n<span class=\"fg6\">  help: </span>give the fire a delay (`days = 1`) or a condition, if it should repeat\n",
+          "title": null
+        }
+      ],
+      "fix": false,
+      "group": "logic",
+      "id": "self_firing_event",
+      "notes": "Only fires in the event's `immediate` itself, or a `hidden_effect` in it, count: a fire in an `if`, or from an option the player picks, may stop.",
+      "summary": "An event that fires itself, with no delay, every time it fires.",
+      "title": "Event firing itself",
+      "what": "Reports an event whose `immediate` fires the event itself with no `days`, `hours`, `months` or `random_days`.",
+      "why": "Each firing fires it again at once, so it never stops and the game hangs."
+    },
+    {
+      "applies_to": [],
+      "category": "lint",
+      "examples": [
+        {
+          "after_command": null,
+          "command": "hearty --lint",
+          "files": [
+            {
+              "after": null,
+              "before": "EXA_category = {\n\tEXA_raise_funds = {\n\t\tallowed = {\n\t\t\ttag = EXA\n\t\t\thas_war = yes\n\t\t}\n\t\tcost = 50\n\t}\n}\n",
+              "path": "common/decisions/example.txt"
+            }
+          ],
+          "output": "<span class=\"fg3\">allowed_is_static</span>\n\n  <span class=\"fg3\">⚠</span> `allowed` is checked once, when the game starts, so `has_war` here never sees a change in play\n   ╭─[<span class=\"fg6 bold underline\">common/decisions/example.txt:5:4</span>]\n <span class=\"dim\">4</span> │             tag = EXA\n <span class=\"dim\">5</span> │             has_war = yes\n   · <span class=\"fg5 bold\">            ─────────────</span>\n <span class=\"dim\">6</span> │         }\n   ╰────\n<span class=\"fg6\">  help: </span>move it to `visible` or `available`\n",
+          "title": null
+        }
+      ],
+      "fix": false,
+      "group": "logic",
+      "id": "allowed_is_static",
+      "notes": "These triggers are reported: `check_variable`, `controls_state`, `date`, `has_army_manpower`, `has_capitulated`, `has_completed_focus`, `has_country_flag`, `has_global_flag`, `has_government`, `has_idea`, `has_manpower`, `has_opinion`, `has_political_power`, `has_stability`, `has_war`, `has_war_support`, `is_in_faction`, `is_puppet`, `is_subject`, `num_of_civilian_factories`, `num_of_factories`, `num_of_military_factories` and `owns_state`.",
+      "summary": "A decision's `allowed` checking what changes in play.",
+      "title": "Changing triggers in allowed",
+      "what": "Reports triggers in the `allowed` of a decision or decision category that check what changes during a game, such as `has_war` or `has_completed_focus`. They belong in `visible` or `available`.",
+      "why": "The game checks `allowed` once, when the game starts or a save loads, to know whether a country has the decision at all, so it doesn't see the trigger change."
+    },
+    {
+      "applies_to": [],
+      "category": "lint",
+      "examples": [
+        {
+          "after_command": null,
+          "command": "hearty --lint",
+          "files": [
+            {
+              "after": null,
+              "before": "EXA_category = {\n\tEXA_raise_funds = {\n\t\tcost = 50\n\t\tcomplete_effect = { add_political_power = 100 }\n\t\ttimeout_effect = { add_stability = -0.05 }\n\t}\n}\n",
+              "path": "common/decisions/example.txt"
+            }
+          ],
+          "output": "<span class=\"fg3\">decision_field_kind</span>\n\n  <span class=\"fg3\">⚠</span> `timeout_effect` is a field of a mission, and `EXA_raise_funds` has no `days_mission_timeout`, so the game ignores it\n   ╭─[<span class=\"fg6 bold underline\">common/decisions/example.txt:5:3</span>]\n <span class=\"dim\">4</span> │         complete_effect = { add_political_power = 100 }\n <span class=\"dim\">5</span> │         timeout_effect = { add_stability = -0.05 }\n   · <span class=\"fg5 bold\">        ──────────────</span>\n <span class=\"dim\">6</span> │     }\n   ╰────\n<span class=\"fg6\">  help: </span>give the decision a `days_mission_timeout`, or remove it\n",
+          "title": null
+        }
+      ],
+      "fix": false,
+      "group": "logic",
+      "id": "decision_field_kind",
+      "notes": "",
+      "summary": "A field that does nothing in the kind of decision it is in.",
+      "title": "Field of another kind of decision",
+      "what": "Reports a mission's fields (`timeout_effect`, `activation`, `selectable_mission = yes`) in a decision with no `days_mission_timeout`, and `cancel_if_not_visible = yes` in a decision with no `visible`.",
+      "why": "The game ignores a mission's fields in a decision that isn't a mission, and a decision with no `visible` is always visible, so neither does anything."
+    },
+    {
+      "applies_to": [],
+      "category": "lint",
+      "examples": [
+        {
+          "after_command": "hearty --fix",
+          "command": "hearty --fix",
+          "files": [
+            {
+              "after": "EXA_build_bunker = {\n\tadd_building_construction = {\n\t\ttype = bunker\n\t\tlevel = 1\n\t\tprovince = { id = 3529 }\n\t}\n}\n",
+              "before": "EXA_build_bunker = {\n\tadd_building_construction = {\n\t\ttype = bunker\n\t\tlevel = 1\n\t\tprovince = { province = 3529 }\n\t}\n}\n",
+              "path": "common/scripted_effects/example.txt"
+            }
+          ],
+          "output": "Fixed 1 file:\n  common/scripted_effects/example.txt  +1  -1  (1 province selector fixed)\n1 file changed, 1 insertion(+), 1 deletion(-)\nChanges: 1 province selector fixed\n",
+          "title": null
+        }
+      ],
+      "fix": true,
+      "group": "logic",
+      "id": "construction_province",
+      "notes": "",
+      "summary": "A province in the `province` block of `add_building_construction` given as `province`.",
+      "title": "Construction province",
+      "what": "Reports `province = 1234` inside the `province = { .. }` block of `add_building_construction`. The block selects provinces with `id`, `all_provinces` and `limit_to_*`; a province alone is written `province = 1234` without the block.",
+      "why": "The block doesn't read `province`, so nothing is built."
+    },
+    {
+      "applies_to": [],
+      "category": "lint",
+      "examples": [
+        {
+          "after_command": "hearty --fix",
+          "command": "hearty --fix",
+          "files": [
+            {
+              "after": "EXA_can_reform = {\n\tcustom_trigger_tooltip = {\n\t\ttooltip = EXA_can_reform_tt\n\t\thas_war = no\n\t}\n}\n",
+              "before": "EXA_can_reform = {\n\tcustom_trigger_tooltip = {\n\t\ttooltip = EXA_can_reform_tt\n\t\thidden_trigger = {\n\t\t\thas_war = no\n\t\t}\n\t}\n}\n",
+              "path": "common/scripted_triggers/example.txt"
+            }
+          ],
+          "output": "Fixed 1 file:\n  common/scripted_triggers/example.txt  +1  -3  (1 hidden_trigger unwrapped)\n1 file changed, 1 insertion(+), 3 deletions(-)\nChanges: 1 hidden_trigger unwrapped\n",
+          "title": null
+        }
+      ],
+      "fix": true,
+      "group": "logic",
+      "id": "tooltip_hides_hidden",
+      "notes": "",
+      "summary": "A `hidden_trigger` directly inside `custom_trigger_tooltip`.",
+      "title": "hidden_trigger in custom_trigger_tooltip",
+      "what": "Reports a `hidden_trigger` that is a direct child of a `custom_trigger_tooltip`. [`--fix`](#--fix) unwraps its triggers.",
+      "why": "`custom_trigger_tooltip` shows its `tooltip` in place of its triggers, so they are hidden already."
+    },
+    {
+      "applies_to": [],
+      "category": "lint",
+      "examples": [
+        {
+          "after_command": null,
+          "command": "hearty --lint",
+          "files": [
+            {
+              "after": null,
+              "before": "EXA_upgrade_reserves = {\n\tswap_ideas = {\n\t\tremove_idea = EXA_reserves_1\n\t\tadd_idea = EXA_reserves_1\n\t}\n}\n",
+              "path": "common/scripted_effects/example.txt"
+            }
+          ],
+          "output": "<span class=\"fg3\">noop_effect</span>\n\n  <span class=\"fg3\">⚠</span> this `swap_ideas` removes `EXA_reserves_1` and adds it back\n   ╭─[<span class=\"fg6 bold underline\">common/scripted_effects/example.txt:2:2</span>]\n <span class=\"dim\">1</span> │     EXA_upgrade_reserves = {\n <span class=\"dim\">2</span> │ <span class=\"fg5 bold\">╭</span><span class=\"fg5 bold\">─</span><span class=\"fg5 bold\">▶</span>     swap_ideas = {\n <span class=\"dim\">3</span> │ <span class=\"fg5 bold\">│</span>           remove_idea = EXA_reserves_1\n <span class=\"dim\">4</span> │ <span class=\"fg5 bold\">│</span>           add_idea = EXA_reserves_1\n <span class=\"dim\">5</span> │ <span class=\"fg5 bold\">╰</span><span class=\"fg5 bold\">─</span><span class=\"fg5 bold\">▶</span>     }\n <span class=\"dim\">6</span> │     }\n   ╰────\n<span class=\"fg6\">  help: </span>swap it for the idea that was meant, or remove it\n",
+          "title": null
+        }
+      ],
+      "fix": false,
+      "group": "logic",
+      "id": "noop_effect",
+      "notes": "",
+      "summary": "An effect that undoes itself.",
+      "title": "Effect that does nothing",
+      "what": "Reports a `swap_ideas` whose `remove_idea` and `add_idea` are the same idea.",
+      "why": "It removes the idea and adds it back, which does nothing; usually the idea added was meant to be the next one."
+    },
+    {
+      "applies_to": [],
+      "category": "lint",
+      "examples": [
+        {
+          "after_command": "hearty --fix",
+          "command": "hearty --fix",
+          "files": [
+            {
+              "after": "EXA_can_reform = {\n\thas_war = no\n\thas_stability > 0.5\n}\n",
+              "before": "EXA_can_reform = {\n\tOR = {\n\t\thas_war = no\n\t}\n\thas_stability > 0.5\n}\n",
+              "path": "common/scripted_triggers/example.txt"
+            }
+          ],
+          "output": "Fixed 1 file:\n  common/scripted_triggers/example.txt  +1  -3  (1 single-condition OR unwrapped)\n1 file changed, 1 insertion(+), 3 deletions(-)\nChanges: 1 single-condition OR unwrapped\n",
+          "title": null
+        }
+      ],
+      "fix": true,
+      "group": "simplify",
+      "id": "single_condition_or",
+      "notes": "An `OR` with a comment inside is reported but not unwrapped.",
+      "summary": "An `OR` holding one trigger.",
+      "title": "OR of one trigger",
+      "what": "Reports an `OR` with exactly one trigger in it. [`--fix`](#--fix) unwraps it, taking a level of indentation off its lines.",
+      "why": "An `OR` of one trigger is just that trigger, one level deeper."
+    },
+    {
+      "applies_to": [],
+      "category": "lint",
+      "examples": [
+        {
+          "after_command": "hearty --fix",
+          "command": "hearty --fix",
+          "files": [
+            {
+              "after": "EXA_can_reform = {\n\thas_war = no\n\thas_stability > 0.5\n}\n",
+              "before": "EXA_can_reform = {\n\tAND = {\n\t\thas_war = no\n\t\thas_stability > 0.5\n\t}\n}\n",
+              "path": "common/scripted_triggers/example.txt"
+            }
+          ],
+          "output": "Fixed 1 file:\n  common/scripted_triggers/example.txt  +2  -4  (1 redundant AND unwrapped)\n1 file changed, 2 insertions(+), 4 deletions(-)\nChanges: 1 redundant AND unwrapped\n",
+          "title": null
+        }
+      ],
+      "fix": true,
+      "group": "simplify",
+      "id": "redundant_and",
+      "notes": "An `AND` directly in `OR`, `NOT` or `count_triggers` groups its triggers into one, and isn't reported.",
+      "summary": "An `AND` where triggers are AND-ed already.",
+      "title": "Redundant AND",
+      "what": "Reports an `AND` in a block whose triggers must all be true anyway: a trigger block, `limit`, a scope, an iterator or another `AND`. [`--fix`](#--fix) unwraps it.",
+      "why": "Its triggers mean the same without it, one level less deep."
+    },
+    {
+      "applies_to": [],
+      "category": "lint",
+      "examples": [
+        {
+          "after_command": "hearty --fix",
+          "command": "hearty --fix",
+          "files": [
+            {
+              "after": "EXA_start_crisis = {\n\tset_country_flag = EXA_crisis\n\tcountry_event = example.1\n}\n",
+              "before": "EXA_start_crisis = {\n\tset_country_flag = { flag = EXA_crisis }\n\tcountry_event = { id = example.1 }\n}\n",
+              "path": "common/scripted_effects/example.txt"
+            }
+          ],
+          "output": "Fixed 1 file:\n  common/scripted_effects/example.txt  +2  -2  (2 blocks shortened)\n1 file changed, 2 insertions(+), 2 deletions(-)\nChanges: 2 blocks shortened\n",
+          "title": null
+        }
+      ],
+      "fix": true,
+      "group": "simplify",
+      "id": "short_form",
+      "notes": "Only a block holding nothing else is reported: `country_event = { id = example.1 days = 3 }` needs its block.",
+      "summary": "An event fire or flag written as a block holding just its name.",
+      "title": "Long form",
+      "what": "Reports `country_event = { id = example.1 }` (and the other event types), `set_country_flag = { flag = x }`, `has_country_flag = { flag = x }` and `clr_country_flag = { flag = x }` (and their state, global and character forms) when the block holds nothing else. [`--fix`](#--fix) writes the short form, `country_event = example.1`.",
+      "why": "The short form says the same in less."
+    },
+    {
+      "applies_to": [],
+      "category": "lint",
+      "examples": [
+        {
+          "after_command": "hearty --fix",
+          "command": "hearty --fix",
+          "files": [
+            {
+              "after": "EXA_rival_exists = {\n\tcountry_exists = GER\n}\n",
+              "before": "EXA_rival_exists = {\n\tGER = { exists = yes }\n}\n",
+              "path": "common/scripted_triggers/example.txt"
+            }
+          ],
+          "output": "Fixed 1 file:\n  common/scripted_triggers/example.txt  +1  -1  (1 existence check shortened)\n1 file changed, 1 insertion(+), 1 deletion(-)\nChanges: 1 existence check shortened\n",
+          "title": null
+        }
+      ],
+      "fix": true,
+      "group": "simplify",
+      "id": "exists_scope",
+      "notes": "",
+      "summary": "`GER = { exists = yes }` for `country_exists = GER`.",
+      "title": "Existence check",
+      "what": "Reports a country's scope holding only `exists = yes`. [`--fix`](#--fix) writes `country_exists` for it.",
+      "why": "`country_exists = GER` says the same without opening a scope."
+    },
+    {
+      "applies_to": [],
+      "category": "lint",
+      "examples": [
+        {
+          "after_command": "hearty --fix",
+          "command": "hearty --fix",
+          "files": [
+            {
+              "after": "EXA_reward = {\n\tadd_political_power = 50\n}\n",
+              "before": "EXA_reward = {\n\tTHIS = {\n\t\tadd_political_power = 50\n\t}\n}\n",
+              "path": "common/scripted_effects/example.txt"
+            }
+          ],
+          "output": "Fixed 1 file:\n  common/scripted_effects/example.txt  +1  -3  (1 THIS block unwrapped)\n1 file changed, 1 insertion(+), 3 deletions(-)\nChanges: 1 THIS block unwrapped\n",
+          "title": null
+        }
+      ],
+      "fix": true,
+      "group": "simplify",
+      "id": "redundant_this",
+      "notes": "Directly in `OR`, `NOT` or `count_triggers`, a `THIS` block groups its triggers into one, so [`--fix`](#--fix) makes it an `AND` there rather than unwrap it. A `THIS` block reading `PREV` isn't reported, since `PREV` in it is the scope it is in.",
+      "summary": "A `THIS` block, which opens the scope it is in.",
+      "title": "THIS block",
+      "what": "Reports a `THIS = { .. }` block of triggers or effects. [`--fix`](#--fix) unwraps it.",
+      "why": "`THIS` is the scope the block is in already, so it adds a level for nothing."
+    },
+    {
+      "applies_to": [],
+      "category": "lint",
+      "examples": [
+        {
+          "after_command": null,
+          "command": "hearty --lint",
+          "files": [
+            {
+              "after": null,
+              "before": "EXA_reward_germany = {\n\tGER = { add_political_power = 50 }\n\tGER = { add_stability = 0.05 }\n}\n",
+              "path": "common/scripted_effects/example.txt"
+            }
+          ],
+          "output": "<span class=\"fg3\">mergeable_scopes</span>\n\n  <span class=\"fg3\">⚠</span> this `GER` block follows another, so the two can be one\n   ╭─[<span class=\"fg6 bold underline\">common/scripted_effects/example.txt:3:2</span>]\n <span class=\"dim\">2</span> │     GER = { add_political_power = 50 }\n <span class=\"dim\">3</span> │     GER = { add_stability = 0.05 }\n   · <span class=\"fg5 bold\">    ───</span>\n <span class=\"dim\">4</span> │ }\n   ╰────\n<span class=\"fg6\">  help: </span>move what it holds into the `GER` block above\n",
+          "title": null
+        }
+      ],
+      "fix": false,
+      "group": "simplify",
+      "id": "mergeable_scopes",
+      "notes": "Only country tags and `ROOT`, `FROM` and `THIS` (and chains of them) count, since what a scope such as `capital_scope` or `event_target:x` names may change between the blocks. Not in `OR`, `NOT`, `count_triggers` or `random_list`.",
+      "summary": "Two blocks of one scope in a row.",
+      "title": "Adjacent scopes",
+      "what": "Reports a block of a scope that follows a block of the same scope, such as two `GER = { .. }` blocks in a row.",
+      "why": "One block says the same, and shows its scope once in the tooltip rather than twice."
+    },
+    {
+      "applies_to": [],
+      "category": "lint",
+      "examples": [
+        {
+          "after_command": null,
+          "command": "hearty --lint",
+          "files": [
+            {
+              "after": null,
+              "before": "EXA_maybe_reward = {\n\trandom_list = {\n\t\t30 = { add_political_power = 50 }\n\t\t70 = { }\n\t}\n}\n",
+              "path": "common/scripted_effects/example.txt"
+            }
+          ],
+          "output": "<span class=\"fg3\">random_list_to_random</span>\n\n  <span class=\"fg3\">⚠</span> this `random_list` runs its effects or nothing, which `random` says more simply\n   ╭─[<span class=\"fg6 bold underline\">common/scripted_effects/example.txt:2:2</span>]\n <span class=\"dim\">1</span> │ EXA_maybe_reward = {\n <span class=\"dim\">2</span> │     random_list = {\n   · <span class=\"fg5 bold\">    ───────────</span>\n <span class=\"dim\">3</span> │         30 = { add_political_power = 50 }\n   ╰────\n<span class=\"fg6\">  help: </span>write `random = { chance = 30 ... }` with its effects\n",
+          "title": null
+        }
+      ],
+      "fix": false,
+      "group": "simplify",
+      "id": "random_list_to_random",
+      "notes": "Not when a bucket has a `modifier`, which `random` doesn't take.",
+      "summary": "A `random_list` that runs its effects or nothing.",
+      "title": "random_list for random",
+      "what": "Reports a `random_list` of two buckets, one of them empty, and gives the `chance` of the `random` that says the same.",
+      "why": "`random = { chance = 30 .. }` says it more simply."
+    },
+    {
+      "applies_to": [],
+      "category": "lint",
+      "examples": [
+        {
+          "after_command": null,
+          "command": "hearty --lint",
+          "files": [
+            {
+              "after": null,
+              "before": "EXA_raise_militia = {\n\tcreate_unit = { division = \"division_template = Militia\" owner = EXA }\n\tcreate_unit = { division = \"division_template = Militia\" owner = EXA }\n}\n",
+              "path": "common/scripted_effects/example.txt"
+            }
+          ],
+          "output": "<span class=\"fg3\">repeated_create_unit</span>\n\n  <span class=\"fg3\">⚠</span> these 2 `create_unit` blocks are the same\n   ╭─[<span class=\"fg6 bold underline\">common/scripted_effects/example.txt:2:2</span>]\n <span class=\"dim\">1</span> │     EXA_raise_militia = {\n <span class=\"dim\">2</span> │ <span class=\"fg5 bold\">╭</span><span class=\"fg5 bold\">─</span><span class=\"fg5 bold\">▶</span>     create_unit = { division = &quot;division_template = Militia&quot; owner = EXA }\n <span class=\"dim\">3</span> │ <span class=\"fg5 bold\">╰</span><span class=\"fg5 bold\">─</span><span class=\"fg5 bold\">▶</span>     create_unit = { division = &quot;division_template = Militia&quot; owner = EXA }\n <span class=\"dim\">4</span> │     }\n   ╰────\n<span class=\"fg6\">  help: </span>write one, with `count = 2`\n",
+          "title": null
+        }
+      ],
+      "fix": false,
+      "group": "simplify",
+      "id": "repeated_create_unit",
+      "notes": "",
+      "summary": "Identical `create_unit` blocks in a row.",
+      "title": "Repeated create_unit",
+      "what": "Reports a run of identical `create_unit` blocks with no `count`.",
+      "why": "One block with `count = 2` says the same."
+    },
+    {
       "applies_to": [
         "advisor",
         "character",
@@ -913,6 +2282,7 @@ window.HEARTY = {
         "country_leader",
         "decision",
         "decision_category",
+        "dynamic_modifier",
         "event",
         "event_option",
         "field_marshal",
@@ -1092,6 +2462,16 @@ window.HEARTY = {
         },
         {
           "applies_to": [
+            "event"
+          ],
+          "field": "picture",
+          "id": "redundant_picture_when_hidden_yes",
+          "repeatable": false,
+          "where": "Event (with `hidden = yes`)",
+          "why": "A hidden event shows no picture."
+        },
+        {
+          "applies_to": [
             "idea"
           ],
           "field": "allowed_civil_war = { always = no }",
@@ -1228,6 +2608,16 @@ window.HEARTY = {
           "repeatable": false,
           "where": "Idea",
           "why": "A `cancel` that is never true never removes the idea."
+        },
+        {
+          "applies_to": [
+            "dynamic_modifier"
+          ],
+          "field": "enable = { always = yes }",
+          "id": "redundant_enable_always_yes",
+          "repeatable": false,
+          "where": "Dynamic modifier",
+          "why": "A dynamic modifier with no `enable` is always enabled."
         },
         {
           "applies_to": [
@@ -1392,13 +2782,13 @@ window.HEARTY = {
         }
       ],
       "fix": null,
-      "group": "sorting",
+      "group": "spacing",
       "id": "blank_line_separators",
-      "notes": "Only blank lines change: a comment or another entry between two focuses or events stays where it is. A file counts one blank-line fix when its separators change but nothing moves; when focuses or events move, the moves are counted instead.",
-      "summary": "Exactly one blank line between the focuses of a tree, and between the events of a file.",
-      "title": "Blank lines between focuses and events",
-      "what": "Wherever [focus sorting](#sort_focuses) and [event sorting](#sort_events) apply, the gap of blank lines between two focuses of a tree, or two events of a file, becomes exactly one blank line: none become one, and several become one. This happens whether or not anything moves.",
-      "why": "Each focus and event stands apart the same way, as in vanilla, and sorting never leaves blocks run together or far apart."
+      "notes": "Only blank lines change: a comment or another entry between two definitions stays where it is, and a block whose entries share lines is left alone. A focus or event file counts one blank-line fix when its separators change but nothing moves; when focuses or events move, the moves are counted instead. In decision and technology files each gap changed counts one.",
+      "summary": "Exactly one blank line between the focuses of a tree, the events of a file, the decisions of a category and the technologies of a file.",
+      "title": "Blank lines between definitions",
+      "what": "The gap of blank lines between two definitions becomes exactly one blank line: none become one, and several become one. This applies between the focuses of a tree and the events of a file, wherever [focus sorting](#sort_focuses) and [event sorting](#sort_events) apply, whether or not anything moves; and between the decisions of a category and the technologies of a file.",
+      "why": "Each definition stands apart the same way, as in vanilla, and sorting never leaves blocks run together or far apart."
     },
     {
       "applies_to": [],
@@ -1436,22 +2826,22 @@ window.HEARTY = {
           "command": "hearty --format",
           "files": [
             {
-              "after": "focus_tree = {\n\tid = EXA_focus_tree\n\n\tfocus = {\n\t\tid = EXA_army_reform\n\t\tprerequisite = { focus = EXA_national_plan }\n\t\tmutually_exclusive = { focus = EXA_naval_reform }\n\t\tx = 4\n\t\ty = 1\n\t\tcost = 10\n\t\tavailable = {\n\t\t\thas_war = no\n\t\t\thas_government = democratic\n\t\t}\n\t\tsearch_filters = { FOCUS_FILTER_ARMY_XP FOCUS_FILTER_MANPOWER }\n\t\tcompletion_reward = {\n\t\t\t# Pays for the reforms.\n\t\t\tadd_political_power = 120\n\t\t}\n\t}\n}\n",
-              "before": "focus_tree = {\n\tid = EXA_focus_tree\n\n\tfocus = {\n\t\tid = EXA_army_reform\n\t\tprerequisite = {\n\t\t\tfocus = EXA_national_plan\n\t\t}\n\t\tmutually_exclusive = {\n\t\t\tfocus = EXA_naval_reform\n\t\t}\n\t\tx = 4\n\t\ty = 1\n\t\tcost = 10\n\t\tavailable = {\n\t\t\thas_war = no\n\t\t\thas_government = democratic\n\t\t}\n\t\tsearch_filters = {\n\t\t\tFOCUS_FILTER_ARMY_XP\n\t\t\tFOCUS_FILTER_MANPOWER\n\t\t}\n\t\tcompletion_reward = {\n\t\t\t# Pays for the reforms.\n\t\t\tadd_political_power = 120\n\t\t}\n\t}\n}\n",
+              "after": "focus_tree = {\n\tid = EXA_focus_tree\n\tcontinuous_focus_position = { x = 50 y = 1200 }\n\n\tfocus = {\n\t\tid = EXA_army_reform\n\t\tprerequisite = { focus = EXA_national_plan }\n\t\tmutually_exclusive = { focus = EXA_naval_reform }\n\t\tx = 4\n\t\ty = 1\n\t\tcost = 10\n\t\tavailable = {\n\t\t\thas_war = no\n\t\t\thas_government = democratic\n\t\t}\n\t\tbypass = { NOT = { has_government = democratic } }\n\t\tsearch_filters = { FOCUS_FILTER_ARMY_XP FOCUS_FILTER_MANPOWER }\n\t\tcompletion_reward = {\n\t\t\t# Pays for the reforms.\n\t\t\tadd_political_power = 120\n\t\t}\n\t}\n}\n",
+              "before": "focus_tree = {\n\tid = EXA_focus_tree\n\tcontinuous_focus_position = {\n\t\tx = 50\n\t\ty = 1200\n\t}\n\n\tfocus = {\n\t\tid = EXA_army_reform\n\t\tprerequisite = {\n\t\t\tfocus = EXA_national_plan\n\t\t}\n\t\tmutually_exclusive = {\n\t\t\tfocus = EXA_naval_reform\n\t\t}\n\t\tx = 4\n\t\ty = 1\n\t\tcost = 10\n\t\tavailable = {\n\t\t\thas_war = no\n\t\t\thas_government = democratic\n\t\t}\n\t\tbypass = {\n\t\t\tNOT = {\n\t\t\t\thas_government = democratic\n\t\t\t}\n\t\t}\n\t\tsearch_filters = {\n\t\t\tFOCUS_FILTER_ARMY_XP\n\t\t\tFOCUS_FILTER_MANPOWER\n\t\t}\n\t\tcompletion_reward = {\n\t\t\t# Pays for the reforms.\n\t\t\tadd_political_power = 120\n\t\t}\n\t}\n}\n",
               "path": "common/national_focus/example.txt"
             }
           ],
-          "output": "Formatted 1 file:\n  common/national_focus/example.txt  +3  -10  (3 blocks joined onto one line)\n1 file changed, 3 insertions(+), 10 deletions(-)\nChanges: 3 blocks joined onto one line\n",
+          "output": "Formatted 1 file:\n  common/national_focus/example.txt  +5  -19  (5 blocks joined onto one line)\n1 file changed, 5 insertions(+), 19 deletions(-)\nChanges: 5 blocks joined onto one line\n",
           "title": null
         }
       ],
       "fix": null,
       "group": "blocks",
       "id": "join_short_blocks",
-      "notes": "Blocks with more than one `key = value` entry, a nested block, a comment or a multi-line string stay as they are, and so do empty blocks, which vanilla mostly writes over two lines. Joining is one-way: a block already on one line is never split, however long.",
-      "summary": "Joins a block holding one `key = value`, or a list of values, onto one line when it fits.",
+      "notes": "Blocks with more than one `key = value` entry (but a position), a comment or a multi-line string stay as they are, and so do empty blocks, which vanilla mostly writes over two lines. When a chain doesn't fit, its inner blocks may still be joined. Joining is one-way: a block already on one line is never split, however long.",
+      "summary": "Joins a block holding one `key = value`, a list of values, a position, or a chain of such blocks onto one line when it fits.",
       "title": "Joining short blocks",
-      "what": "Joins a block written over several lines onto one line, as `key = { focus = EXA_national_plan }`, when it holds exactly one `key = value` entry (or another comparison, such as `has_political_power > 100`) or only bare values, has no comment, isn't a definition block (a focus, decision, event, ...), and the line it makes fits in [`--max-width`](#--max-width) columns, a tab counting as 4.",
+      "what": "Joins a block written over several lines onto one line, as `key = { focus = EXA_national_plan }`, when it holds one of:\n\n- exactly one `key = value` entry, or another comparison, such as `has_political_power > 100`;\n- only bare values;\n- just an `x = ..` and a `y = ..`: a position, as `continuous_focus_position = { x = 50 y = 1200 }`;\n- exactly one entry whose block could be joined so itself, making a chain: `bypass = { NOT = { has_government = democratic } }`.\n\nThe block mustn't hold a comment, be a definition block (a focus, decision, event, ...) or hold one, and the line it makes must fit in [`--max-width`](#--max-width) columns, a tab counting as 4.",
       "why": "`prerequisite = { focus = EXA_national_plan }` says in one line what took three, as vanilla writes it, so files are shorter and quicker to scan."
     },
     {
@@ -1463,23 +2853,185 @@ window.HEARTY = {
           "command": "hearty --format",
           "files": [
             {
-              "after": "EXA_decisions = {\n\tEXA_build_factory = {\n\t\ticon = generic_industry\n\t\tavailable = { has_war = no }\n\t\tcost = 50\n\t\tmodifier = { political_power_gain = 0.1 }\n\t\tai_will_do = {\n\t\t\tbase = 5\n\t\t\tmodifier = { factor = 0 has_political_power < 100 }\n\t\t}\n\t}\n}\n",
-              "before": "EXA_decisions = {\n\tEXA_build_factory = {\n\t\ticon=generic_industry\n\t\tavailable = {has_war = no}\n\t\tcost   =   50\n\t\tmodifier = {  political_power_gain=0.1  }\n\t\tai_will_do = {\n\t\t\tbase = 5\n\t\t\tmodifier = { factor=0 has_political_power<100 }\n\t\t}\n\t}\n}\n",
+              "after": "ideas = {\n\tcountry = {\n\t\tEXA_militia = {\n\t\t\tpicture = generic_infantry\n\t\t\tmodifier = { stability_factor = 0.05 }\n\t\t}\n\t}\n}\n",
+              "before": "ideas = {\n\tcountry = {\n\t\tEXA_militia = { picture = generic_infantry modifier = { stability_factor = 0.05 } }\n\t}\n}\n",
+              "path": "common/ideas/example.txt"
+            }
+          ],
+          "output": "Formatted 1 file:\n  common/ideas/example.txt  +4  -1  (1 definition split over lines)\n1 file changed, 4 insertions(+), 1 deletion(-)\nChanges: 1 definition split over lines\n",
+          "title": null
+        }
+      ],
+      "fix": null,
+      "group": "blocks",
+      "id": "split_definitions",
+      "notes": "A definition's smaller parts, which vanilla writes on one line, stay as they are: an event's block `desc`, a focus's `offset`, a focus tree's `shortcut` and `inlay_window`, and a technology's `folder` and `path`. So does a definition with one field.",
+      "summary": "Puts each field of a definition written on one line on a line of its own.",
+      "title": "Splitting definitions",
+      "what": "A definition block (an idea, a technology, a decision, an event, a focus, a character, ...) written on one line with two or more fields is split, each field on a line of its own one tab further in than the definition, and its `}` on a line of its own. The fields are copied as they are, so a short block inside one stays on one line.",
+      "why": "A definition is something a reader looks up, and its fields are what they look for: vanilla writes every one over several lines. [Joining short blocks](#join_short_blocks) never joins a definition, so the two rules never undo each other."
+    },
+    {
+      "applies_to": [],
+      "category": "format",
+      "examples": [
+        {
+          "after_command": "hearty --format",
+          "command": "hearty --format",
+          "files": [
+            {
+              "after": "EXA_decisions = {\n\tEXA_build_factory = {\n\t\ticon = generic_industry\n\t\tavailable = { has_war = no }\n\t\tcost = 50 fire_only_once = yes\n\t\tmodifier = { political_power_gain = 0.1 }\n\t\tai_will_do = {\n\t\t\tbase = 5\n\t\t\tmodifier = { factor = 0 has_political_power < 100 }\n\t\t}\n\t}\n}\n",
+              "before": "EXA_decisions = {\n\tEXA_build_factory = {\n\t\ticon=generic_industry\n\t\tavailable = {has_war = no}\n\t\tcost   =   50\t \tfire_only_once = yes\n\t\tmodifier = {  political_power_gain=0.1  }\n\t\tai_will_do = {\n\t\t\tbase = 5\n\t\t\tmodifier = { factor=0 has_political_power<100 }\n\t\t}\n\t}\n}\n",
               "path": "common/decisions/example.txt"
             }
           ],
-          "output": "Formatted 1 file:\n  common/decisions/example.txt  +5  -5  (5 spacing fixes)\n1 file changed, 5 insertions(+), 5 deletions(-)\nChanges: 5 spacing fixes\n",
+          "output": "Formatted 1 file:\n  common/decisions/example.txt  +5  -5  (6 spacing fixes)\n1 file changed, 5 insertions(+), 5 deletions(-)\nChanges: 6 spacing fixes\n",
           "title": null
         }
       ],
       "fix": null,
       "group": "spacing",
       "id": "normalise_spacing",
-      "notes": "A gap holding a line break or a comment is left alone, and quoted strings are copied as they are.",
-      "summary": "One space around operators, and inside the braces of one-line blocks.",
+      "notes": "A gap holding a line break or a comment is left alone, so comments lined up after entries stay lined up, and quoted strings are copied as they are.",
+      "summary": "One space around operators, between entries on a line, and inside the braces of one-line blocks.",
       "title": "Spacing",
-      "what": "Puts exactly one space between a key and its operator, an operator and its value, a key and the `{` of a block with no operator, and a tag and its `{` (`rgb { .. }`), where the gap holds only spaces and tabs. Every block on one line is rewritten in the same form: `{ }` when empty, else `{ `, its entries separated by single spaces, and ` }`.",
+      "what": "Puts exactly one space between a key and its operator, an operator and its value, a key and the `{` of a block with no operator, a tag and its `{` (`rgb { .. }`), two entries on one line, and a brace and an entry on its line, where the gap holds only spaces and tabs. Every block on one line is rewritten in the same form: `{ }` when empty, else `{ `, its entries separated by single spaces, and ` }`.",
       "why": "`x=-1`, `x = -1` and `x =  -1` mean the same: writing it one way keeps files consistent, and diffs about what changed."
+    },
+    {
+      "applies_to": [],
+      "category": "format",
+      "examples": [
+        {
+          "after_command": "hearty --format",
+          "command": "hearty --format",
+          "files": [
+            {
+              "after": "EXA_decisions = {\n\tEXA_build_factory = {\n\t\ticon = generic_industry\n\t\tavailable = { has_war = no }\n\t\tcost = 50\n\t\t# Pays for itself\n\t\t#   in a year.\n\t\tmodifier = { political_power_gain = 0.1 }\n\t}\n}\n",
+              "before": "EXA_decisions = {\n    EXA_build_factory = {\n        icon = generic_industry\n      available = { has_war = no }\n\t\tcost = 50\n    # Pays for itself\n    #   in a year.\n\t\tmodifier = { political_power_gain = 0.1 }\n    }\n}\n",
+              "path": "common/decisions/example.txt"
+            }
+          ],
+          "output": "Formatted 1 file:\n  common/decisions/example.txt  +6  -6  (6 lines re-indented)\n1 file changed, 6 insertions(+), 6 deletions(-)\nChanges: 6 lines re-indented\n",
+          "title": null
+        }
+      ],
+      "fix": null,
+      "group": "spacing",
+      "id": "indent",
+      "notes": "Lines inside a quoted string that spans lines keep their indentation, which is part of the text. Blank lines are left to [blank lines](#blank_lines) and [trailing whitespace](#trailing_whitespace).",
+      "summary": "Indents each line with one tab per block it is in.",
+      "title": "Indentation",
+      "what": "Indents each line with one tab for each block it is inside. A line starting with `}` sits one level out, however many `}` follow it, and a line opening two blocks (`if = { limit = {`) counts both for the lines after it. A run of comment lines moves as one: its least indented line goes to the depth, and the others keep how much further in they are, as tabs and then spaces, so a banner or commented-out code keeps its shape.",
+      "why": "Indentation is how a reader sees which block a line is in. Where it disagrees with the braces, as it does on thousands of vanilla's lines, the file looks like one thing and the game reads another. Tabs are what vanilla indents with."
+    },
+    {
+      "applies_to": [],
+      "category": "format",
+      "examples": [
+        {
+          "after_command": "hearty --format",
+          "command": "hearty --format",
+          "files": [
+            {
+              "after": "EXA_decisions = {\n\tEXA_build_factory = {\n\t\ticon = generic_industry\n\n\t\tavailable = { has_war = no }\n\t\tcost = 50\n\t}\n}\n",
+              "before": "EXA_decisions = {\n\n\tEXA_build_factory = {\n\t\ticon = generic_industry\n\n\n\t\tavailable = { has_war = no }\n\t\tcost = 50\n\n\t}\n}\n",
+              "path": "common/decisions/example.txt"
+            }
+          ],
+          "output": "Formatted 1 file:\n  common/decisions/example.txt  +0  -3  (3 blank lines removed)\n1 file changed, 3 deletions(-)\nChanges: 3 blank lines removed\n",
+          "title": null
+        }
+      ],
+      "fix": null,
+      "group": "spacing",
+      "id": "blank_lines",
+      "notes": "A blank line after a `{` followed by a comment on its line stays, as do the blank lines inside a quoted string. Blank lines at the end of a file are [the final line break](#final_newline)'s.",
+      "summary": "No more than one blank line in a row, and none just inside a block's braces.",
+      "title": "Blank lines",
+      "what": "Removes the blank lines that separate nothing: all but one of two or more in a row, those at the start of the file, those just after a `{` that ends its line, and those just before a `}` that starts its line.",
+      "why": "One blank line is enough to set things apart. More, or one just inside a block, spreads the file out without saying anything."
+    },
+    {
+      "applies_to": [],
+      "category": "format",
+      "examples": [
+        {
+          "after_command": "hearty --format",
+          "command": "hearty --format",
+          "files": [
+            {
+              "after": "EXA_decisions = {\n\tEXA_build_factory = {\n\t\ticon = generic_industry\n\t\tcost = 50\n\t}\n}\n",
+              "before": "EXA_decisions = {\n\tEXA_build_factory = {\n\t\ticon = generic_industry   \n\t\tcost = 50\t\n\t}\n}\n",
+              "path": "common/decisions/example.txt"
+            }
+          ],
+          "output": "Formatted 1 file:\n  common/decisions/example.txt  +2  -2  (2 lines with trailing whitespace trimmed)\n1 file changed, 2 insertions(+), 2 deletions(-)\nChanges: 2 lines with trailing whitespace trimmed\n",
+          "title": null
+        }
+      ],
+      "fix": null,
+      "group": "spacing",
+      "id": "trailing_whitespace",
+      "notes": "Spaces at the end of a line inside a quoted string that spans lines are part of the text, and stay. Localisation files are trimmed too, but the lines that [Broken localisation line](#loc_line) reports.",
+      "summary": "Removes the spaces and tabs at the ends of lines.",
+      "title": "Trailing whitespace",
+      "what": "Removes the spaces and tabs that end a line.",
+      "why": "They can't be seen, so they change only by accident, and each such change is a line in a diff that says nothing."
+    },
+    {
+      "applies_to": [],
+      "category": "format",
+      "examples": [
+        {
+          "after_command": "hearty --format",
+          "command": "hearty --format",
+          "files": [
+            {
+              "after": "EXA_decisions = {\n\tEXA_build_factory = {\n\t\ticon = generic_industry\n\t\tcost = 50\n\t}\n}\n",
+              "before": "EXA_decisions = {\n\tEXA_build_factory = {\r\n\t\ticon = generic_industry\r\n\t\tcost = 50\n\t}\n}\n",
+              "path": "common/decisions/example.txt"
+            }
+          ],
+          "output": "Formatted 1 file:\n  common/decisions/example.txt  +2  -2  (2 line endings made consistent)\n1 file changed, 2 insertions(+), 2 deletions(-)\nChanges: 2 line endings made consistent\n",
+          "title": "The file ends two of its lines with `CR LF`, and the others with `LF`."
+        }
+      ],
+      "fix": null,
+      "group": "spacing",
+      "id": "line_endings",
+      "notes": "A file whose lines all end the same way is left alone, whichever way that is: git checks files out with `CR LF` on Windows and `LF` elsewhere, and either is fine. Localisation files get the same.",
+      "summary": "Gives a file's lines one kind of line ending.",
+      "title": "Line endings",
+      "what": "In a file whose lines end with both `LF` and `CR LF`, every line gets the kind most of them already have (`LF` when it's a tie).",
+      "why": "A file mixing the two is an editor's accident. Editors show it as it is, some with stray `^M` marks, and the lines that differ show up in diffs."
+    },
+    {
+      "applies_to": [],
+      "category": "format",
+      "examples": [
+        {
+          "after_command": "hearty --format",
+          "command": "hearty --format",
+          "files": [
+            {
+              "after": "EXA_decisions = {\n\tEXA_build_factory = {\n\t\ticon = generic_industry\n\t\tcost = 50\n\t}\n}\n",
+              "before": "EXA_decisions = {\n\tEXA_build_factory = {\n\t\ticon = generic_industry\n\t\tcost = 50\n\t}\n}",
+              "path": "common/decisions/example.txt"
+            }
+          ],
+          "output": "Formatted 1 file:\n  common/decisions/example.txt  +1  -1  (1 final line break fixed)\n1 file changed, 1 insertion(+), 1 deletion(-)\nChanges: 1 final line break fixed\n",
+          "title": null
+        }
+      ],
+      "fix": null,
+      "group": "spacing",
+      "id": "final_newline",
+      "notes": "A file of nothing but blank lines is left empty (a localisation file keeps its byte order mark). Localisation files get the same.",
+      "summary": "Ends each file with exactly one line break.",
+      "title": "Final line break",
+      "what": "Ends each file with exactly one line break: one is added where the last line has none, and blank lines after the last line are removed.",
+      "why": "Text files end with a line break by convention, and tools that join or compare files expect it: without one, the next edit to the last line also shows a change to the line break."
     },
     {
       "applies_to": [],
@@ -1520,7 +3072,61 @@ window.HEARTY = {
       "title": "Comment reflow",
       "what": "Rewraps each paragraph of prose in full-line comments that has a line wider than [`--max-width`](#--max-width) columns (a tab counting as 4). From the paragraph's first line that is too wide to its end, the words are refilled greedily, each line taking as many as fit after the paragraph's indentation and `#` marks. Only the spaces and line breaks between words change: every word is kept, in order, and new lines end like the lines they replace (CRLF stays CRLF).\n\nA line is prose unless it is commented-out script or data (`#has_war = yes`, `# NOT = {`, a lone token such as `# GER_focus_x`, a line inside a commented-out block), a decoration (`# ----`, `### Focus tree ###`, or more than 4 `#` marks), text lined up in columns (a tab, or two spaces in a row mid-sentence), or empty. Such lines are never changed, and end a paragraph.\n\nA paragraph is a run of prose lines with the same indentation and `#` marks, their text starting in the same column, each carrying on the text of the line above. HOI4 comments are as often a stack of one-line notes as wrapped prose, so a line starts a note of its own when it begins with a label (`TODO:`, `Note:`) or the line above ends a sentence; and where that's in doubt (a line starting with a capital letter or a token of script after an unfinished sentence, a line whose first word would have fitted on the line above, or lines wider than 140 columns, or than [`--max-width`](#--max-width) plus 40 if that is more, which nobody wraps by hand) the paragraphs are left as they are. List items (`- `, `* `, `+ `, `• `, or a number of up to 3 digits and `. ` or `) `) start paragraphs of their own, their lines hanging under the item's text.\n\nA paragraph with no line too wide is never touched: lines that fit are never joined, and a line wider only for holding a single word, such as a URL, is no reason to rewrap.",
       "why": "Long comment lines run off the side of editors and diffs, and rewrapping them by hand after every edit is tedious."
+    },
+    {
+      "applies_to": [],
+      "category": "format",
+      "examples": [
+        {
+          "after_command": "hearty --format",
+          "command": "hearty --format",
+          "files": [
+            {
+              "after": "﻿l_english:\n example.1.t:0 \"The Example Crisis\"\n",
+              "before": "l_english:\n example.1.t:0 \"The Example Crisis\"\n",
+              "path": "localisation/english/example_l_english.yml"
+            }
+          ],
+          "output": "Formatted 1 file:\n  localisation/english/example_l_english.yml  +1  -1  (1 byte order mark fixed)\n1 file changed, 1 insertion(+), 1 deletion(-)\nChanges: 1 byte order mark fixed\n",
+          "title": "The file starts without a byte order mark."
+        }
+      ],
+      "fix": null,
+      "group": "localisation_files",
+      "id": "byte_order_mark",
+      "notes": "An empty file is left empty.",
+      "summary": "Starts each localisation file with exactly one byte order mark.",
+      "title": "Byte order mark",
+      "what": "Starts each localisation file with exactly one UTF-8 byte order mark: one is added where there is none, and any more are removed.",
+      "why": "The game reads a localisation file only if it starts with a byte order mark, and many editors drop the mark when they save."
+    },
+    {
+      "applies_to": [],
+      "category": "format",
+      "examples": [
+        {
+          "after_command": "hearty --format",
+          "command": "hearty --format",
+          "files": [
+            {
+              "after": "﻿l_english:\n # The crisis\n example.1.t:0 \"The Example Crisis\"\n example.1.d:0 \"Something has happened.\"\n",
+              "before": "﻿l_english:\n# The crisis\n\texample.1.t:0 \"The Example Crisis\"\n   example.1.d:0\"Something has happened.\"\n",
+              "path": "localisation/english/example_l_english.yml"
+            }
+          ],
+          "output": "Formatted 1 file:\n  localisation/english/example_l_english.yml  +3  -3  (3 localisation lines laid out)\n1 file changed, 3 insertions(+), 3 deletions(-)\nChanges: 3 localisation lines laid out\n",
+          "title": null
+        }
+      ],
+      "fix": null,
+      "group": "localisation_files",
+      "id": "loc_layout",
+      "notes": "A line that [Broken localisation line](#loc_line) reports is left as it is, as are the comments before the header. The version number after a key's colon is kept, or its absence.",
+      "summary": "Indents a localisation file's lines by one space, with one space before each value.",
+      "title": "Localisation layout",
+      "what": "Writes the header of each localisation file without indentation, indents every line after it, keys and comments alike, by one space, and puts one space between each `key:0` and its value.",
+      "why": "It is the layout of the base game's files. Any other works in the game, but a file mixing tabs and spaces, or keys run into their values, is harder to read and to diff."
     }
   ],
-  "usage": "<span class=\"bold underline\">Usage:</span> <span class=\"bold\">hearty</span> [OPTIONS] [PATH]\n\n<span class=\"bold underline\">Arguments:</span>\n  [PATH]  Path to the mod directory. Defaults to the current directory [default: .]\n\n<span class=\"bold underline\">Options:</span>\n      <span class=\"bold\">--all</span>                  Check all languages\n      <span class=\"bold\">--check</span>                Verify formatting without modifying files; exits non-zero on drift\n      <span class=\"bold\">--fix</span>                  Automatically fix lint findings that support it (e.g. remove fields set to their default value)\n      <span class=\"bold\">--flamegraph</span> &lt;FILE&gt;    Write an SVG flamegraph of where the run's time went to FILE: each frame's width is the time threads spent in that part (see --timings)\n      <span class=\"bold\">--format</span>               Apply formatting across all supported file types\n      <span class=\"bold\">--game-dir</span> &lt;DIR&gt;       Hearts of Iron IV's folder. The lint counts the localisation keys the base game defines as defined, since a mod may use them. Defaults to HEARTY_GAME_DIR, else the game's folder in a Steam library; an empty value leaves the base game out\n      <span class=\"bold\">--lang</span> &lt;LANG&gt;          Languages to check. May be repeated: --lang english --lang german. Defaults to english if neither --lang nor --all is given [possible values: brazilian_portuguese, chinese, english, french, german, japanese, korean, polish, russian, spanish]\n      <span class=\"bold\">--lint</span>                 Run linting checks. Enabled by default when no action flag is given\n      <span class=\"bold\">--max-width</span> &lt;COLUMNS&gt;  Maximum line width (tabs count as 4 columns). Formatting joins a short block onto one line only if the line fits, and rewraps comments of prose with a line wider than this [default: 100]\n      <span class=\"bold\">--timings</span>              Print a breakdown of where the run's time went to stderr: for each part (action, file, formatter rule, parse, lint step), the time threads spent in it summed over threads, its calls and its share\n  <span class=\"bold\">-h</span>, <span class=\"bold\">--help</span>                 Print help\n"
+  "usage": "<span class=\"bold underline\">Usage:</span> <span class=\"bold\">hearty</span> [OPTIONS] [PATH]\n\n<span class=\"bold underline\">Arguments:</span>\n  [PATH]  Path to the mod directory. Defaults to the current directory [default: .]\n\n<span class=\"bold underline\">Options:</span>\n      <span class=\"bold\">--all</span>                  Check all languages\n      <span class=\"bold\">--check</span>                Verify formatting without modifying files; exits non-zero on drift\n      <span class=\"bold\">--fix</span>                  Automatically fix lint findings that support it (e.g. remove fields set to their default value)\n      <span class=\"bold\">--flamegraph</span> &lt;FILE&gt;    Write an SVG flamegraph of where the run's time went to FILE: each frame's width is the time threads spent in that part (see --timings)\n      <span class=\"bold\">--format</span>               Apply formatting across all supported file types\n      <span class=\"bold\">--game-dir</span> &lt;DIR&gt;       Hearts of Iron IV's folder. The lints count what the base game defines (localisation keys, events, ideas, scripted triggers, ...) as defined, since a mod may use it, and look triggers, effects and localisation commands up in its documentation. Defaults to HEARTY_GAME_DIR, else the game's folder in a Steam library; an empty value leaves the base game out, and with it the lints of names\n      <span class=\"bold\">--lang</span> &lt;LANG&gt;          Languages to check. May be repeated: --lang english --lang german. Defaults to english if neither --lang nor --all is given [possible values: brazilian_portuguese, chinese, english, french, german, japanese, korean, polish, russian, spanish]\n      <span class=\"bold\">--lint</span>                 Run linting checks. Enabled by default when no action flag is given\n      <span class=\"bold\">--max-width</span> &lt;COLUMNS&gt;  Maximum line width (tabs count as 4 columns). Formatting joins a short block onto one line only if the line fits, and rewraps comments of prose with a line wider than this [default: 100]\n      <span class=\"bold\">--timings</span>              Print a breakdown of where the run's time went to stderr: for each part (action, file, formatter rule, parse, lint step), the time threads spent in it summed over threads, its calls and its share\n  <span class=\"bold\">-h</span>, <span class=\"bold\">--help</span>                 Print help\n"
 };

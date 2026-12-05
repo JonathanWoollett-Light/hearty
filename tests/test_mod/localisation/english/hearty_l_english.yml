@@ -69,3 +69,5 @@
  HRT_acyclic_b:0 "Hrt Acyclic B"
  HRT_shared_a:0 "Hrt Shared A"
  HRT_shared_b:0 "Hrt Shared B"
+ HRT_shared:0 "Hrt Shared"
+ HRT_joint:0 "Hrt Joint"

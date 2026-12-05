@@ -290,6 +290,19 @@ fn key_count(src: &str, block: &Block, key: &str) -> usize {
         .count()
 }
 
+/// The values of the entries of `block` whose key is `key`.
+fn entries_with<'block>(
+    src: &str,
+    block: &'block Block,
+    key: &str,
+) -> impl Iterator<Item = &'block Value> {
+    block
+        .entries
+        .iter()
+        .filter(move |entry| entry.key_str(src) == Some(key))
+        .map(|entry| &entry.value)
+}
+
 /// The first of `rules` that `entry` of the definition `block` (whose own
 /// key is `owner`) matches.
 fn matching_rule(
@@ -620,6 +633,12 @@ fn value_matches(
     block: &Block,
 ) -> bool {
     match (expected, value) {
+        (Redundant::AnyWhen(pairs), _) => pairs.iter().all(|&(key, expected)| {
+            key_count(src, block, key) == 1
+                && entries_with(src, block, key).any(|other| {
+                    matches!(other, Value::Scalar(scalar) if scalar_eq(scalar.unquoted(src), expected))
+                })
+        }),
         (Redundant::Scalar(text), Value::Scalar(scalar)) => scalar_eq(scalar.unquoted(src), text),
         (Redundant::EmptyBlock, Value::Block(inner)) => inner.entries.is_empty(),
         (Redundant::Block(pairs), Value::Block(inner)) => pairs_match(src, inner, pairs),
@@ -741,6 +760,57 @@ mod tests {
     /// A national focus file with one focus whose body is `body`.
     fn focus(body: &str) -> String {
         format!("focus_tree = {{\n\tid = tree\n\tfocus = {{\n{body}\t}}\n}}\n")
+    }
+
+    #[test]
+    fn picture_of_a_hidden_event() {
+        let event = |body: &str| format!("country_event = {{\n\tid = e.1\n{body}}}\n");
+        let src = event("\thidden = yes\n\tpicture = GFX_report_event_generic\n");
+        assert_eq!(
+            texts(&src, FileKind::Events),
+            ["picture = GFX_report_event_generic"]
+        );
+        assert_eq!(fixed(&src, FileKind::Events), event("\thidden = yes\n"));
+        // Shown, or hidden twice (which one counts is the game's business).
+        // (`hidden = no` is reported itself, as the default.)
+        for body in [
+            "\tpicture = GFX_a\n",
+            "\thidden = no\n\tpicture = GFX_a\n",
+            "\thidden = yes\n\thidden = no\n\tpicture = GFX_a\n",
+        ] {
+            let found = texts(&event(body), FileKind::Events);
+            assert!(
+                !found.iter().any(|text| text.starts_with("picture")),
+                "{body}: {found:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn dynamic_modifier_enabled_always() {
+        let src = "EXA_modifier = {\n\ticon = GFX_a\n\tenable = { always = yes }\n\tstability_factor = 0.1\n}\n";
+        assert_eq!(
+            texts(src, FileKind::DynamicModifiers),
+            ["enable = { always = yes }"]
+        );
+        assert_eq!(
+            fixed(src, FileKind::DynamicModifiers),
+            "EXA_modifier = {\n\ticon = GFX_a\n\tstability_factor = 0.1\n}\n"
+        );
+        for enable in [
+            "{ always = no }",
+            "{ always = yes has_war = yes }",
+            "{ has_war = yes }",
+        ] {
+            let src = format!("EXA_modifier = {{\n\tenable = {enable}\n}}\n");
+            assert!(
+                texts(&src, FileKind::DynamicModifiers).is_empty(),
+                "{enable}"
+            );
+        }
+        // Neither an `@` variable nor a nested block is a dynamic modifier.
+        let src = "@x = { enable = { always = yes } }\nEXA = {\n\tinner = { enable = { always = yes } }\n}\n";
+        assert_eq!(texts(src, FileKind::DynamicModifiers), Vec::<String>::new());
     }
 
     #[test]

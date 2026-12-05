@@ -1,5 +1,7 @@
 //! Lint: checks `descriptor.mod` for duplicate keys and for a
-//! `supported_version` that does not match the latest HOI4 release.
+//! `supported_version` that does not match the latest HOI4 release, and its
+//! `replace_path`s and those of any launcher `.mod` file beside it: each
+//! path once per file, and the same paths in each.
 //!
 //! The latest release comes from HOI4's Steam app info, which is cached (see
 //! [`cache_path`]) and otherwise asked of steamcmd, downloading steamcmd if
@@ -13,6 +15,7 @@ use serde_json::{Map, Value as JsonValue};
 use std::collections::HashSet;
 use std::fmt::Write as _;
 use std::io::Read as _;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::SystemTime;
 
@@ -59,6 +62,38 @@ struct DuplicateDescriptorKey {
 }
 
 impl std::error::Error for DuplicateDescriptorKey {}
+
+/// replace_path "{path}" appears more than once in {file}.
+#[derive(displaydoc::Display, Debug, Diagnostic)]
+#[diagnostic(severity(warning))]
+struct DuplicateReplacePath {
+    file: String,
+    path: String,
+    #[label("replaced already")]
+    span: SourceSpan,
+    #[source_code]
+    src: NamedSource<Arc<str>>,
+}
+
+impl std::error::Error for DuplicateReplacePath {}
+
+/// replace_path "{path}" is in {file} but not in {other}.
+#[derive(displaydoc::Display, Debug, Diagnostic)]
+#[diagnostic(severity(warning))]
+struct ReplacePathMismatch {
+    file: String,
+    other: String,
+    path: String,
+    #[label("not in {other}")]
+    span: SourceSpan,
+    #[source_code]
+    src: NamedSource<Arc<str>>,
+}
+
+impl std::error::Error for ReplacePathMismatch {}
+
+/// The `replace_path`s of a file, each with the span of its value.
+type ReplacePaths = Vec<(String, SourceSpan)>;
 
 /// What the version check prints, held until the lint prints it.
 #[derive(Debug, Default, Clone, PartialEq, Eq)]
@@ -166,6 +201,57 @@ fn check_descriptor(
     Some(())
 }
 
+/// Checks the `replace_path`s of `descriptor` and of each launcher file in
+/// `launchers` (name and text): each path once per file, and each path of
+/// one file in the other, rendering the diagnostics to `report`.
+fn check_replace_paths(descriptor: &str, launchers: &[(String, String)], report: &mut Report) {
+    let handler = crate::report_handler();
+    let files: Vec<(&str, Arc<str>, ReplacePaths)> =
+        std::iter::once(("descriptor.mod", descriptor))
+            .chain(
+                launchers
+                    .iter()
+                    .map(|(name, text)| (name.as_str(), text.as_str())),
+            )
+            .map(|(name, text)| (name, Arc::from(text), replace_paths(text)))
+            .collect();
+    for (name, src, paths) in &files {
+        let mut seen = HashSet::new();
+        for (path, span) in paths {
+            if !seen.insert(path) {
+                let diagnostic = DuplicateReplacePath {
+                    file: (*name).to_owned(),
+                    path: path.clone(),
+                    span: *span,
+                    src: NamedSource::new(*name, Arc::clone(src)),
+                };
+                render(&handler, &diagnostic, report);
+            }
+        }
+    }
+    let Some((descriptor, launchers)) = files.split_first() else {
+        return;
+    };
+    for launcher in launchers {
+        for (here, there) in [(descriptor, launcher), (launcher, descriptor)] {
+            let (name, src, paths) = here;
+            let mut seen = HashSet::new();
+            for (path, span) in paths {
+                if seen.insert(path) && !there.2.iter().any(|(other, _)| other == path) {
+                    let diagnostic = ReplacePathMismatch {
+                        file: (*name).to_owned(),
+                        other: there.0.to_owned(),
+                        path: path.clone(),
+                        span: *span,
+                        src: NamedSource::new(*name, Arc::clone(src)),
+                    };
+                    render(&handler, &diagnostic, report);
+                }
+            }
+        }
+    }
+}
+
 /// Downloads steamcmd from the Steam CDN into the cache directory and returns
 /// its path, noting the download in `report`. Returns `None` if the download
 /// or extraction fails.
@@ -267,7 +353,7 @@ fn resolve_steamcmd(report: &mut Report) -> Option<std::path::PathBuf> {
 /// HOI4 version: from the cache when it is fresh, else from steamcmd (which
 /// refreshes the cache). Without a version to compare with, nothing is
 /// reported.
-fn run(descriptor: &str) -> Report {
+fn run(descriptor: &str, root: &Path) -> Report {
     let _span = tracing::info_span!("version check").entered();
     let mut report = Report::default();
     // A fresh cache answers without steamcmd, so steamcmd is only located (or
@@ -294,13 +380,61 @@ fn run(descriptor: &str) -> Report {
         let _: Option<()> = tracing::info_span!("check descriptor")
             .in_scope(|| check_descriptor(descriptor, &hoi4_data, &mut report));
     }
+    tracing::info_span!("replace paths")
+        .in_scope(|| check_replace_paths(descriptor, &launchers(root), &mut report));
     report
 }
 
-/// Starts checking `descriptor` (see [`run`]) on a thread of its own; join
-/// it for the [`Report`].
-pub fn spawn(descriptor: String) -> std::thread::JoinHandle<Report> {
-    std::thread::spawn(move || run(&descriptor))
+/// The launcher files beside `descriptor.mod` in the mod's folder `root`:
+/// every other `*.mod` file there, with its name and text, by name.
+fn launchers(root: &Path) -> Vec<(String, String)> {
+    let Ok(dir) = std::fs::read_dir(root) else {
+        return Vec::new();
+    };
+    let mut found: Vec<(String, String)> = dir
+        .filter_map(Result::ok)
+        .filter_map(|entry| {
+            let name = entry.file_name().into_string().ok()?;
+            let launcher = Path::new(&name)
+                .extension()
+                .is_some_and(|extension| extension.eq_ignore_ascii_case("mod"))
+                && !name.eq_ignore_ascii_case("descriptor.mod");
+            if !launcher {
+                return None;
+            }
+            Some((name, std::fs::read_to_string(entry.path()).ok()?))
+        })
+        .collect();
+    found.sort();
+    found
+}
+
+/// The `replace_path`s of `text` (a descriptor or launcher file), without
+/// the slashes around them (as the game reads them), each with the span of
+/// its value.
+fn replace_paths(text: &str) -> ReplacePaths {
+    let Ok(document) = crate::cst::parse(text) else {
+        return Vec::new();
+    };
+    document
+        .root
+        .entries
+        .iter()
+        .filter(|entry| entry.key_str(text) == Some("replace_path"))
+        .filter_map(|entry| match &entry.value {
+            crate::cst::Value::Scalar(scalar) => Some((
+                scalar.unquoted(text).trim_matches('/').to_owned(),
+                (scalar.span.start, scalar.span.end - scalar.span.start).into(),
+            )),
+            crate::cst::Value::Block(_) | crate::cst::Value::Tagged { .. } => None,
+        })
+        .collect()
+}
+
+/// Starts checking `descriptor` (see [`run`]), the `descriptor.mod` of the
+/// mod's folder `root`, on a thread of its own; join it for the [`Report`].
+pub fn spawn(descriptor: String, root: PathBuf) -> std::thread::JoinHandle<Report> {
+    std::thread::spawn(move || run(&descriptor, &root))
 }
 
 /// Path where a downloaded steamcmd binary is cached alongside the version cache.
@@ -374,4 +508,94 @@ fn write_cache(data: &serde_json::Value) {
         std::fs::create_dir_all(parent).unwrap_or_default();
     }
     std::fs::write(path, serialized).unwrap_or_default();
+}
+
+#[cfg(test)]
+#[expect(clippy::unwrap_used, reason = "tests fail loudly by design")]
+mod tests {
+    use super::{Report, check_replace_paths, launchers};
+
+    /// The messages `check_replace_paths` renders for `descriptor` and
+    /// `launchers` (name and text), in order.
+    fn messages(descriptor: &str, launchers: &[(&str, &str)]) -> Vec<String> {
+        let launchers: Vec<(String, String)> = launchers
+            .iter()
+            .map(|&(name, text)| (name.to_owned(), text.to_owned()))
+            .collect();
+        let mut report = Report::default();
+        check_replace_paths(descriptor, &launchers, &mut report);
+        report
+            .stderr
+            .lines()
+            .filter_map(|line| {
+                let start = line.find("replace_path \"")?;
+                line.get(start..)
+            })
+            .map(str::to_owned)
+            .collect()
+    }
+
+    #[test]
+    fn duplicate_replace_paths() {
+        let descriptor = "replace_path=\"common/ideas\"\nreplace_path=\"/common/ideas/\"\n\
+            replace_path=\"history/states\"\nreplace_path=\"common/ideas\"\n";
+        assert_eq!(
+            messages(descriptor, &[]),
+            [
+                "replace_path \"common/ideas\" appears more than once in descriptor.mod.",
+                "replace_path \"common/ideas\" appears more than once in descriptor.mod.",
+            ]
+        );
+        // Different folders, a block and a comment aren't repeats.
+        let descriptor = "replace_path=\"common/ideas\"\nreplace_path=\"common/ideas/x\"\n\
+            replace_path={ common/ideas }\n# replace_path=\"common/ideas\"\n";
+        assert_eq!(messages(descriptor, &[]), Vec::<String>::new());
+    }
+
+    #[test]
+    fn launchers_in_step() {
+        let descriptor =
+            "name=\"M\"\nreplace_path=\"common/ideas\"\nreplace_path=\"history/states\"\n";
+        let same = "name=\"M\"\npath=\"mod/m\"\nreplace_path=\"history/states/\"\nreplace_path=\"common/ideas\"\n";
+        assert_eq!(
+            messages(descriptor, &[("m.mod", same)]),
+            Vec::<String>::new()
+        );
+        let other = "name=\"M\"\nreplace_path=\"common/ideas\"\nreplace_path=\"common/ideas\"\n\
+            replace_path=\"events\"\n";
+        assert_eq!(
+            messages(descriptor, &[("a.mod", same), ("b.mod", other)]),
+            [
+                "replace_path \"common/ideas\" appears more than once in b.mod.",
+                "replace_path \"history/states\" is in descriptor.mod but not in b.mod.",
+                "replace_path \"events\" is in b.mod but not in descriptor.mod.",
+            ]
+        );
+        // A launcher replacing nothing is out of step with a descriptor that
+        // replaces something.
+        assert_eq!(
+            messages("replace_path=\"events\"\n", &[("m.mod", "name=\"M\"\n")]),
+            ["replace_path \"events\" is in descriptor.mod but not in m.mod."]
+        );
+    }
+
+    #[test]
+    fn launchers_are_the_other_mod_files() {
+        let dir = tempfile::TempDir::new().unwrap();
+        for (name, text) in [
+            ("descriptor.mod", "name=\"M\"\n"),
+            ("b.MOD", "name=\"B\"\n"),
+            ("a.mod", "name=\"A\"\n"),
+            ("notes.txt", "name=\"N\"\n"),
+            ("mod", "name=\"N\"\n"),
+        ] {
+            std::fs::write(dir.path().join(name), text).unwrap();
+        }
+        std::fs::create_dir_all(dir.path().join("folder.mod")).unwrap();
+        let found: Vec<String> = launchers(dir.path())
+            .into_iter()
+            .map(|(name, _)| name)
+            .collect();
+        assert_eq!(found, ["a.mod", "b.MOD"]);
+    }
 }

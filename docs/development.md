@@ -36,7 +36,7 @@ A dependency update can change what hearty prints too, so for Dependabot's pull 
 
 ### Corpus tests
 
-The `#[ignore]`d tests run hearty over whole mods, in memory, and print statistics. They check that the parser is lossless and matches [jomini](https://github.com/rakaly/jomini); that sorting, field order, joining blocks, reflowing comments and `--fix` keep every token, still parse and change nothing the second time; and that the lines added and removed in the report add up. Point `HEARTY_CORPUS` at `;`-separated HOI4 or mod folders (they're only read) and run them in release mode, all at once or by name:
+The `#[ignore]`d tests run hearty over whole mods, in memory, and print statistics. They check that the parser is lossless and matches [jomini](https://github.com/rakaly/jomini); that sorting, field order, joining blocks, reflowing comments and `--fix` keep every token, still parse and change nothing the second time; that the layout rules (indentation, blank lines, line ends, splitting definitions) and the localisation formatter change only whitespace; that the formatter as a whole settles in one run; that the lints' fixes leave nothing more to fix; and that the lines added and removed in the report add up. `corpus_lints`, `corpus_localisation` and `corpus_index` also print each lint's findings, to be read by hand (`HEARTY_CORPUS_SAMPLES` sets how many, default 5); `corpus_index` takes the first folder for the base game, whose definitions and documentation each folder's names are looked up in. Point `HEARTY_CORPUS` at `;`-separated HOI4 or mod folders (they're only read) and run them in release mode, all at once or by name:
 
 ```bash
 HEARTY_CORPUS='C:\Program Files (x86)\Steam\steamapps\common\Hearts of Iron IV;C:\path\to\mod' cargo test --release -- --ignored --nocapture
@@ -167,9 +167,8 @@ cargo bench --bench workshop_mods && python scripts/plot_benchmarks.py --docs
 
 ## Roadmap
 
-In no particular order.
+In no particular order. The [roadmap of lints and formatting rules](roadmap.md) lists the rules drawn from Millennium Dawn's tooling: those hearty has, those still open and why the others were left out.
 
-- Check events can be fired: old events are sometimes left in a mod that nothing fires any more.
-- Check focuses, events and so on have their sprites (`GFX_...`).
-- Check localisation spelling and grammar.
-- Lint events that come before an event firing them, which `--format` can't fix when the file can't be sorted (e.g. its events fire each other in a cycle).
+- Check events can be fired: old events are sometimes left in a mod that nothing fires any more (`unfired_event` in the roadmap).
+- Check focuses, events and so on have their sprites (`GFX_...`; `undefined_sprite` in the roadmap).
+- Check localisation spelling beyond `loc_spelling`'s list of misspellings, and grammar.

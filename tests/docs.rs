@@ -78,6 +78,7 @@ const PREFERRED_KINDS: &[&str] = &[
     "idea",
     "focus_tree",
     "decision_category",
+    "dynamic_modifier",
     "character",
     "advisor",
     "country_leader",
@@ -136,7 +137,7 @@ country_event = {
     Source {
         path: LOCALISATION,
         shown: true,
-        text: "l_english:
+        text: "\u{feff}l_english:
  example.1.t:0 \"The Example Crisis\"
  example.1.d:0 \"Something has happened.\"
 ",
@@ -148,8 +149,31 @@ const GROUPS: &[Group] = &[
     Group {
         category: "lint",
         id: "localisation",
-        intro: "",
+        intro: "Keys the scripts use that no localisation defines, and mistakes in the mod's \
+                localisation files, `localisation/**/*l_<language>.yml`, of every language.",
         name: "Localisation",
+    },
+    Group {
+        category: "lint",
+        id: "definitions",
+        intro: "What the mod's scripts define and what they name, across all its files, and \
+the triggers, effects and localisation commands its scripts and localisation use.
+
+A name is looked up among the mod's definitions and the base game's, less the folders the mod's \
+`descriptor.mod` replaces with `replace_path` and the game's files the mod overrides with one at \
+the same path. Mods use the game's events, ideas and modifiers freely, so these lints, but \
+[duplicate definitions](#duplicate_definition), run only where hearty finds the game (see \
+[`--game-dir`](#--game-dir)).
+
+Names are read where their meaning is certain: in the trigger and effect blocks the [lints of \
+script the game misreads](#group-misread) walk, a focus's `prerequisite`, `mutually_exclusive` and \
+`relative_position_id`, the categories of a decisions file and an on_action's \
+`random_events`. A name made when the game runs (`[ROOT.GetTag]`, `$NAME$`, `var:x`) isn't \
+checked, and names that differ only in case are taken for the same, as the game reads some of \
+them so. A file that doesn't parse is read as the game reads it: a `}` that closes nothing is \
+skipped, and a `{` left open is closed at the end of the file. If it still can't be read, the \
+names it could define aren't looked up.",
+        name: "Definitions",
     },
     Group {
         category: "lint",
@@ -164,6 +188,35 @@ const GROUPS: &[Group] = &[
         id: "redundant",
         intro: "",
         name: "Redundant fields",
+    },
+    Group {
+        category: "lint",
+        id: "misread",
+        intro: "Script that parses, but that the game ignores or reads otherwise than it looks, \
+                usually without a word in `error.log`.\n\nThese lints, and those of the next two \
+                groups, look only where the game reads triggers or runs effects: the trigger and \
+                effect blocks of events, focuses, decisions, ideas, characters, technologies, \
+                dynamic modifiers and on_actions, and every block of `common/scripted_effects/` \
+                and `common/scripted_triggers/`. From there they follow control flow (`AND`, \
+                `OR`, `NOT`, `if`, `limit`, ...), the game's scope iterators (`any_owned_state`, \
+                `every_country`, ...) and scopes (a country tag, a state id, `ROOT`, \
+                `FROM.FROM`, `capital_scope`, `event_target:x`, ...). Any other block holds the \
+                arguments of a trigger or effect, such as `add_opinion_modifier = { .. }`, and \
+                isn't checked as triggers or effects.",
+        name: "Script the game misreads",
+    },
+    Group {
+        category: "lint",
+        id: "logic",
+        intro: "Script that runs, but can't do what it says.",
+        name: "Dead logic",
+    },
+    Group {
+        category: "lint",
+        id: "simplify",
+        intro: "Script that could be shorter with the same meaning. Where the shorter form is \
+                certain, [`--fix`](#--fix) writes it.",
+        name: "Simplifications",
     },
     Group {
         category: "format",
@@ -195,6 +248,15 @@ const GROUPS: &[Group] = &[
         intro: "",
         name: "Comments",
     },
+    Group {
+        category: "format",
+        id: "localisation_files",
+        intro: "The layout of the mod's localisation files, `localisation/**/*l_<language>.yml`, \
+                of every language. [Trailing whitespace](#trailing_whitespace), \
+                [line endings](#line_endings) and the [final line break](#final_newline) are \
+                fixed in them as in scripts.",
+        name: "Localisation files",
+    },
 ];
 
 /// The rules described here, in page order; the redundant-fields rule,
@@ -202,16 +264,17 @@ const GROUPS: &[Group] = &[
 const RULES: &[Rule] = &[
     Rule {
         code: &["MissingLocalisation"],
-        examples: &[Example {
-            args: &["--lint"],
-            changes: None,
-            diagnostics_only: true,
-            expect: &["\"example.1.a\" not localised in: english."],
-            files: &[
-                Source {
-                    path: "events/example.txt",
-                    shown: true,
-                    text: "add_namespace = example
+        examples: &[
+            Example {
+                args: &["--lint"],
+                changes: None,
+                diagnostics_only: true,
+                expect: &["\"example.1.a\" not localised in: english."],
+                files: &[
+                    Source {
+                        path: "events/example.txt",
+                        shown: true,
+                        text: "add_namespace = example
 
 country_event = {
 	id = example.1
@@ -225,35 +288,78 @@ country_event = {
 	}
 }
 ",
-                },
-                Source {
-                    path: LOCALISATION,
-                    shown: true,
-                    text: "l_english:
+                    },
+                    Source {
+                        path: LOCALISATION,
+                        shown: true,
+                        text: "\u{feff}l_english:
  example.1.t:0 \"The Example Crisis\"
  example.1.d:0 \"Something has happened.\"
 ",
-                },
-            ],
-            title: "",
-        }],
+                    },
+                ],
+                title: "",
+            },
+            Example {
+                args: &["--lint"],
+                changes: None,
+                diagnostics_only: true,
+                expect: &[
+                    "\"EXA_war_economy\" not localised in: english.",
+                    "\"EXA_mobilised_tt\" not localised in: english.",
+                ],
+                files: &[Source {
+                    path: "common/ideas/example.txt",
+                    shown: true,
+                    text: "ideas = {
+	country = {
+		EXA_war_economy = {
+			on_add = {
+				custom_effect_tooltip = EXA_mobilised_tt
+			}
+			modifier = {
+				consumer_goods_factor = 0.1
+			}
+		}
+	}
+}
+",
+                }],
+                title: "An idea and the tooltip of one of its effects.",
+            },
+        ],
         fix: Some(false),
         group: "localisation",
         id: "missing_localisation",
         notes: "A value in square brackets (`title = \"[GetTitle]\"`) is scripted localisation, \
-                which the game evaluates in place of a key, so it isn't reported. Each missing \
-                key is reported once, in the first file (in path order) that uses it, where \
-                that file defines it. The first {{max_shown}} are shown in full and the rest \
-                counted.",
-        summary: "A localisation key that an event, focus or technology uses but no \
-                  localisation file defines.",
+                which the game evaluates in place of a key, so it isn't reported; nor is a \
+                tooltip or idea `name` that is raw text (with a space), a formatter \
+                (`idea_desc|my_idea`) or a scripted effect's parameter (`$KEY$`). Decisions and \
+                decision categories aren't checked: a category's `visible` often keeps it and \
+                its decisions from the player (the AI's, a debug one), so many rightly have no \
+                localisation. Each missing key is reported once, in the first file (in path \
+                order) that uses it, where that file defines it. The first {{max_shown}} are \
+                shown in full and the rest counted.",
+        summary: "A localisation key that an event, focus, technology, idea, dynamic or opinion \
+                  modifier, or custom tooltip uses but no localisation file defines.",
         title: "Missing localisation",
         what: "Reports each localisation key the mod's scripts use that no localisation file \
                of a checked language defines:
 
-- an event's `title`, `desc` and option `name`s, in `events/*.txt`;
-- a focus's `id`, in `common/national_focus/*.txt`;
-- every technology, in `common/technologies/*.txt`.
+- an event's `title`, `desc` and option `name`s, in `events/*.txt`, unless the event is \
+`hidden = yes`;
+- a focus's `id`, or its `text` if it has one (the key the game shows in its place), in a focus \
+tree or a shared or joint focus, in `common/national_focus/*.txt`;
+- every technology, in `common/technologies/*.txt`;
+- every idea, or its `name` if it has one, in `common/ideas/*.txt`, but those of \
+`hidden_ideas` and of the advisor slots (`political_advisor`, `theorist`, `high_command`, \
+`army_chief`, `navy_chief`, `air_chief`), whose advisors are named by their characters;
+- every dynamic modifier with an `icon`, in `common/dynamic_modifiers/*.txt` (the game shows \
+only those);
+- every opinion modifier, in `common/opinion_modifiers/*.txt`;
+- the key of a `custom_effect_tooltip`, and the `tooltip` and `not_tooltip` of a \
+`custom_trigger_tooltip` or `custom_override_tooltip`, wherever the game reads triggers or \
+effects, written plain or as a block's `localization_key`.
 
 Localisation is read from the files anywhere under `localisation/` (`replace/` included) whose \
 names end with `l_<language>.yml`, for the languages checked: English, unless \
@@ -266,6 +372,666 @@ finds Hearts of Iron IV in your Steam libraries, or takes its folder from \
 installed, as in CI, keys only the base game defines are reported too, and the output says so.",
         why: "The game shows a missing key as the key itself (`example.1.a`), in every language \
               that lacks it.",
+    },
+    Rule {
+        code: &["LocHeader"],
+        examples: &[Example {
+            args: &["--lint"],
+            changes: None,
+            diagnostics_only: true,
+            expect: &["the header is `l_german:`, but the file's name says it holds english"],
+            files: &[Source {
+                path: LOCALISATION,
+                shown: true,
+                text: "\u{feff}l_german:
+ example.1.t:0 \"The Example Crisis\"
+",
+            }],
+            title: "",
+        }],
+        fix: Some(false),
+        group: "localisation",
+        id: "loc_header",
+        notes: "Blank lines and comments may come before the header. A version number after the \
+                header's colon (`l_english:0`) is allowed.",
+        summary: "A localisation file whose header doesn't name the language of its file name.",
+        title: "Localisation header",
+        what: "Checks that the first line of each localisation file, blank lines and comments \
+               aside, is the header naming the language its file name ends with: `l_english:` \
+               for `*l_english.yml`.",
+        why: "A file whose name and header disagree is most often a copy made for a translation \
+              that never happened, or a file renamed without its header. The game expects the \
+              two to agree, and one of the languages goes without the file's keys.",
+    },
+    Rule {
+        code: &["LocLine"],
+        examples: &[Example {
+            args: &["--lint"],
+            changes: None,
+            diagnostics_only: true,
+            expect: &[
+                "the value of `example.1.t` has no closing quote",
+                "`example.1.d` has no value",
+                "this text follows the closing quote of `example.1.a`, so the game drops it",
+            ],
+            files: &[Source {
+                path: LOCALISATION,
+                shown: true,
+                text: "\u{feff}l_english:
+ example.1.t:0 \"The Example Crisis
+ example.1.d:0
+ example.1.a:0 \"Our answer is \"no\" for now.
+",
+            }],
+            title: "",
+        }],
+        fix: Some(false),
+        group: "localisation",
+        id: "loc_line",
+        notes: "A value may hold quotes of its own (`\"He said \"no\".\"`), since the game reads \
+                to the line's last quote, and a comment may follow a value.",
+        summary: "A line of a localisation file that isn't a key and a value in double quotes.",
+        title: "Broken localisation line",
+        what: "Reports each line after the header that is neither blank, a comment, nor \
+               ` key:0 \"value\"`: a value missing its closing quote or its quotes altogether, a \
+               key with no value, text after a value's closing quote, and a line that isn't a \
+               key and a colon at all, such as a key with a space before its colon or after a \
+               non-breaking space.",
+        why: "The game reads a value from its opening quote to the last quote of its line, and a \
+              value can't span lines. A line it can't read so is skipped or misread: its key \
+              goes missing, takes in the next lines, or loses the end of its text.",
+    },
+    Rule {
+        code: &["LocColourCode"],
+        examples: &[Example {
+            args: &["--lint"],
+            changes: None,
+            diagnostics_only: true,
+            expect: &[
+                "`§c` isn't a colour the game or the mod defines",
+                "this `§` has no colour after it",
+            ],
+            files: &[Source {
+                path: LOCALISATION,
+                shown: true,
+                text: "\u{feff}l_english:
+ example.1.t:0 \"§cWar§! in Europe\"
+ example.1.d:0 \"Gain §G5%§ stability.\"
+",
+            }],
+            title: "",
+        }],
+        fix: Some(false),
+        group: "localisation",
+        id: "loc_colour_code",
+        notes: "The base game's colours ({{vanilla_colours}}) are known even where the game \
+                isn't installed. A value of a lone `§`, which the base game uses to show \
+                nothing, isn't reported.",
+        summary: "A `§` that neither starts a colour nor ends one.",
+        title: "Colour code",
+        what: "Reports each `§` in a value that isn't followed by `!` (ending a colour), another \
+               `§` (a `§` shown as it is), `[` (a colour a command gives) or a colour: a key of \
+               a `textcolors` block in the `interface/*.gfx` files of the game or the mod.",
+        why: "A `§` before a space or the end of the value, most often `§` typed for `§!`, ends \
+              no colour, so the colour runs on; a character that isn't a colour, often a letter \
+              typed on another keyboard layout or `！` for `!`, colours nothing.",
+    },
+    Rule {
+        code: &["LocBracket"],
+        examples: &[Example {
+            args: &["--lint"],
+            changes: None,
+            diagnostics_only: true,
+            expect: &["this `[` is never closed, so the game shows the text after it as is"],
+            files: &[Source {
+                path: LOCALISATION,
+                shown: true,
+                text: "\u{feff}l_english:
+ example.1.d:0 \"[FROM.GetNameDef has invited us to their faction.\"
+",
+            }],
+            title: "",
+        }],
+        fix: Some(false),
+        group: "localisation",
+        id: "loc_bracket",
+        notes: "",
+        summary: "A `[` or `]` in a value with no partner.",
+        title: "Unpaired bracket",
+        what: "Reports each `[` in a value that no `]` closes, and each `]` that closes no `[`.",
+        why: "Square brackets hold the commands the game replaces with text, such as \
+              `[ROOT.GetName]`. With one of the pair missing, most often a forgotten `]`, \
+              players see the command as it is written.",
+    },
+    Rule {
+        code: &["LocPlaceholder"],
+        examples: &[Example {
+            args: &["--lint"],
+            changes: None,
+            diagnostics_only: true,
+            expect: &["`TODO` stands in for text not yet written"],
+            files: &[Source {
+                path: LOCALISATION,
+                shown: true,
+                text: "\u{feff}l_english:
+ example.1.t:0 \"The Example Crisis\"
+ example.1.d:0 \"TODO\"
+",
+            }],
+            title: "",
+        }],
+        fix: Some(false),
+        group: "localisation",
+        id: "loc_placeholder",
+        notes: "Only a value that is nothing but the word is reported, so text that merely uses \
+                it isn't.",
+        summary: "A value that only stands in for text not yet written.",
+        title: "Placeholder text",
+        what: "Reports each value that is nothing but {{placeholders}}, in any case.",
+        why: "Players see the placeholder as it is: it was left for text that was never \
+              written.",
+    },
+    Rule {
+        code: &["LocSpelling"],
+        examples: &[Example {
+            args: &["--lint"],
+            changes: None,
+            diagnostics_only: true,
+            expect: &["`goverment` is misspelt", "`the` is written twice"],
+            files: &[Source {
+                path: LOCALISATION,
+                shown: true,
+                text: "\u{feff}l_english:
+ example.1.t:0 \"The Example Crisis\"
+ example.1.d:0 \"The goverment must act on the the reports.\"
+",
+            }],
+            title: "",
+        }],
+        fix: Some(false),
+        group: "localisation",
+        id: "loc_spelling",
+        notes: "The list holds only words misspelt in every sense: none is an English word, a \
+                spelling some dictionaries accept (`acknowledgement`), or a word of another \
+                language whose names turn up in English text (`agression` is French). The \
+                misspellings, matched in any case and with or without `'s`, are any of \
+                {{misspellings}}.",
+        summary: "A common misspelling, or a word written twice, in English localisation.",
+        title: "Misspelling",
+        what: "Reports, in the values of English localisation files, words from a list of \
+               common misspellings (`seperate`, `goverment`, `recieve`, ...), and \
+               {{doubled_words}} written twice in a row. The commands in square brackets, \
+               `$KEY$` references, `£icon£` icons and colour codes aren't read as words.",
+        why: "These are typos wherever they appear, so each one found is worth fixing; a spell \
+              checker run over a whole mod finds them only among thousands of names it doesn't \
+              know.",
+    },
+    Rule {
+        code: &["UndefinedEvent"],
+        examples: &[Example {
+            args: &["--lint"],
+            changes: None,
+            diagnostics_only: true,
+            expect: &["no event `example.2` is defined"],
+            files: &[
+                Source {
+                    path: "events/example.txt",
+                    shown: true,
+                    text: "add_namespace = example
+
+country_event = {
+	id = example.1
+	hidden = yes
+	is_triggered_only = yes
+
+	immediate = {
+		country_event = generic.1 # the base game's
+		country_event = { id = example.2 days = 7 }
+	}
+}
+",
+                },
+                Source {
+                    path: "../game/events/generic.txt",
+                    shown: false,
+                    text: "add_namespace = generic\ncountry_event = { id = generic.1 hidden = yes }\n",
+                },
+            ],
+            title: "",
+        }],
+        fix: Some(false),
+        group: "definitions",
+        id: "undefined_event",
+        notes: "",
+        summary: "An event fired that neither the mod nor the base game defines.",
+        title: "Undefined event",
+        what: "Reports an event fired with `country_event`, `news_event`, `state_event`, \
+               `unit_leader_event` or `operative_leader_event`, or named in an on_action's \
+               `random_events`, that no `events/*.txt` file of the mod or the base game defines.",
+        why: "Nothing fires: whatever the event was to do never happens.",
+    },
+    Rule {
+        code: &["UndefinedFocus"],
+        examples: &[Example {
+            args: &["--lint"],
+            changes: None,
+            diagnostics_only: true,
+            expect: &["no focus `EXA_rearm` is defined"],
+            files: &[
+                Source {
+                    path: "common/decisions/example.txt",
+                    shown: true,
+                    text: "EXA_category = {
+	EXA_raise_funds = {
+		available = {
+			has_completed_focus = EXA_rearm
+		}
+		complete_effect = {
+			add_political_power = 50
+		}
+	}
+}
+",
+                },
+                Source {
+                    path: "../game/events/generic.txt",
+                    shown: false,
+                    text: "add_namespace = generic\ncountry_event = { id = generic.1 hidden = yes }\n",
+                },
+                Source {
+                    path: "common/decisions/categories/example.txt",
+                    shown: false,
+                    text: "EXA_category = { }\n",
+                },
+            ],
+            title: "",
+        }],
+        fix: Some(false),
+        group: "definitions",
+        id: "undefined_focus",
+        notes: "",
+        summary: "A focus named that neither the mod nor the base game defines.",
+        title: "Undefined focus",
+        what: "Reports a focus that `has_completed_focus`, `complete_national_focus`, \
+               `unlock_national_focus`, `uncomplete_national_focus`, `focus_progress`, \
+               `reduce_focus_completion_cost` or a shine effect names, or that a focus's \
+               `prerequisite`, `mutually_exclusive` or `relative_position_id` names, where no \
+               focus tree or shared or joint focus of the mod or the base game has that `id`.",
+        why: "A trigger on it is never true, an effect on it does nothing, and a prerequisite on \
+              it can never be met.",
+    },
+    Rule {
+        code: &["UndefinedIdea"],
+        examples: &[Example {
+            args: &["--lint"],
+            changes: None,
+            diagnostics_only: true,
+            expect: &["no idea `EXA_war_ecomony` is defined"],
+            files: &[
+                Source {
+                    path: "common/decisions/example.txt",
+                    shown: true,
+                    text: "EXA_category = {
+	EXA_mobilise = {
+		complete_effect = {
+			add_ideas = EXA_war_ecomony
+		}
+	}
+}
+",
+                },
+                Source {
+                    path: "../game/events/generic.txt",
+                    shown: false,
+                    text: "add_namespace = generic\ncountry_event = { id = generic.1 hidden = yes }\n",
+                },
+                Source {
+                    path: "common/decisions/categories/example.txt",
+                    shown: false,
+                    text: "EXA_category = { }\n",
+                },
+            ],
+            title: "",
+        }],
+        fix: Some(false),
+        group: "definitions",
+        id: "undefined_idea",
+        notes: "",
+        summary: "An idea named that neither the mod nor the base game defines.",
+        title: "Undefined idea",
+        what: "Reports an idea that `has_idea`, `add_ideas`, `remove_ideas`, `swap_ideas`, \
+               `add_timed_idea`, `modify_timed_idea` or `show_ideas_tooltip` names, where no \
+               `common/ideas/*.txt` file of the mod or the base game defines it and no \
+               character's advisor has it as its `idea_token`.",
+        why: "Adding it adds nothing, and `has_idea` on it is never true.",
+    },
+    Rule {
+        code: &["UndefinedDecision"],
+        examples: &[Example {
+            args: &["--lint"],
+            changes: None,
+            diagnostics_only: true,
+            expect: &[
+                "no decision category `EXA_category` is defined",
+                "no decision `EXA_hold_elections` is defined",
+            ],
+            files: &[
+                Source {
+                    path: "common/decisions/example.txt",
+                    shown: true,
+                    text: "EXA_category = {
+	EXA_call_elections = {
+		complete_effect = {
+			activate_mission = EXA_hold_elections
+		}
+	}
+}
+",
+                },
+                Source {
+                    path: "../game/events/generic.txt",
+                    shown: false,
+                    text: "add_namespace = generic\ncountry_event = { id = generic.1 hidden = yes }\n",
+                },
+            ],
+            title: "",
+        }],
+        fix: Some(false),
+        group: "definitions",
+        id: "undefined_decision",
+        notes: "",
+        summary: "A decision, mission or decision category named that neither the mod nor the \
+                  base game defines.",
+        title: "Undefined decision",
+        what: "Reports a decision or mission that `activate_decision`, `activate_mission`, \
+               `activate_targeted_decision`, `has_decision`, `has_active_mission`, \
+               `remove_decision`, `remove_mission`, `remove_targeted_decision`, \
+               `remove_decision_on_cooldown`, `add_days_mission_timeout` or a tooltip names, where \
+               no `common/decisions/*.txt` file of the mod or the base game defines it; and a \
+               decision category that a decisions file puts its decisions in, or that \
+               `unlock_decision_category_tooltip` names, where no \
+               `common/decisions/categories/*.txt` file defines it.",
+        why: "An effect on a decision nobody defines does nothing, and a trigger on it is never \
+              true. Decisions in a category nobody defines are never shown.",
+    },
+    Rule {
+        code: &["UndefinedModifier"],
+        examples: &[Example {
+            args: &["--lint"],
+            changes: None,
+            diagnostics_only: true,
+            expect: &["no opinion modifier `EXA_trade_partner` is defined"],
+            files: &[
+                Source {
+                    path: "common/decisions/example.txt",
+                    shown: true,
+                    text: "EXA_category = {
+	EXA_open_trade = {
+		complete_effect = {
+			add_opinion_modifier = {
+				target = GER
+				modifier = EXA_trade_partner
+			}
+		}
+	}
+}
+",
+                },
+                Source {
+                    path: "../game/events/generic.txt",
+                    shown: false,
+                    text: "add_namespace = generic\ncountry_event = { id = generic.1 hidden = yes }\n",
+                },
+                Source {
+                    path: "common/decisions/categories/example.txt",
+                    shown: false,
+                    text: "EXA_category = { }\n",
+                },
+            ],
+            title: "",
+        }],
+        fix: Some(false),
+        group: "definitions",
+        id: "undefined_modifier",
+        notes: "",
+        summary: "An opinion, static or dynamic modifier named that neither the mod nor the \
+                  base game defines.",
+        title: "Undefined modifier",
+        what: "Reports an opinion modifier that `add_opinion_modifier`, \
+               `reverse_add_opinion_modifier`, `has_opinion_modifier` or \
+               `remove_opinion_modifier` names, where no `common/opinion_modifiers/*.txt` file of \
+               the mod or the base game defines it; a static modifier that \
+               `add_relation_modifier`, `has_relation_modifier` or `remove_relation_modifier` \
+               names, where no `common/modifiers/*.txt` file does; and a dynamic modifier that \
+               `add_dynamic_modifier`, `has_dynamic_modifier` or `remove_dynamic_modifier` names, \
+               where no `common/dynamic_modifiers/*.txt` file does.",
+        why: "Adding it adds nothing, and a trigger on it is never true.",
+    },
+    Rule {
+        code: &["UnknownTrigger"],
+        examples: &[Example {
+            args: &["--lint"],
+            changes: None,
+            diagnostics_only: true,
+            expect: &["no trigger `has_goverment` exists"],
+            files: &[
+                Source {
+                    path: "events/example.txt",
+                    shown: true,
+                    text: "add_namespace = example
+
+country_event = {
+	id = example.1
+	hidden = yes
+
+	trigger = {
+		has_war = no
+		has_goverment = fascism
+	}
+
+	immediate = {
+		add_political_power = 50
+	}
+}
+",
+                },
+                Source {
+                    path: "../game/documentation/triggers_documentation.md",
+                    shown: false,
+                    text: "# Triggers\n\n## has_war\n\n## has_government\n",
+                },
+                Source {
+                    path: "../game/documentation/effects_documentation.md",
+                    shown: false,
+                    text: "# Effects\n\n## add_political_power\n\n## add_stability\n",
+                },
+            ],
+            title: "",
+        }],
+        fix: Some(false),
+        group: "definitions",
+        id: "unknown_trigger",
+        notes: "A trigger is known if the game's `documentation/triggers_documentation.md` \
+                lists it, if the mod or the game defines a scripted trigger of that name, or if \
+                it names a character (a scope), or a building, ideology or resource (whose \
+                amount it compares). Control flow and scopes are read as the game reads them, in \
+                any case. Not checked: a comparison with `<` or `>`, which may be of a \
+                variable; a name made when the game runs; and the fields of a block (an \
+                iterator's `limit` or `tooltip`, a `count_triggers`'s `amount`, ...). Where the \
+                game's folder has no documentation, triggers aren't looked up.",
+        summary: "A trigger that neither the game, the mod nor the game's scripted triggers \
+                  define.",
+        title: "Unknown trigger",
+        what: "Reports a key, among the triggers of a block the [lints of script the game \
+               misreads](#group-misread) walk, that is no trigger the game knows.",
+        why: "The game can't check a trigger it doesn't know: it logs an error and the \
+              condition is lost. It is usually a misspelling, an effect written among \
+              triggers, or a scripted trigger that was renamed or removed.",
+    },
+    Rule {
+        code: &["UnknownEffect"],
+        examples: &[Example {
+            args: &["--lint"],
+            changes: None,
+            diagnostics_only: true,
+            expect: &["no effect `add_stabilty` exists"],
+            files: &[
+                Source {
+                    path: "events/example.txt",
+                    shown: true,
+                    text: "add_namespace = example
+
+country_event = {
+	id = example.1
+	hidden = yes
+
+	immediate = {
+		add_political_power = 50
+		add_stabilty = 0.05
+	}
+}
+",
+                },
+                Source {
+                    path: "../game/documentation/triggers_documentation.md",
+                    shown: false,
+                    text: "# Triggers\n\n## has_war\n\n## has_government\n",
+                },
+                Source {
+                    path: "../game/documentation/effects_documentation.md",
+                    shown: false,
+                    text: "# Effects\n\n## add_political_power\n\n## add_stability\n",
+                },
+            ],
+            title: "",
+        }],
+        fix: Some(false),
+        group: "definitions",
+        id: "unknown_effect",
+        notes: "An effect is known if the game's `documentation/effects_documentation.md` \
+                lists it, if the mod or the game defines a scripted effect of that name, or if \
+                it names a character (a scope). Control flow and scopes are read as the game \
+                reads them, in any case. Not checked: a name made when the game runs, the \
+                buckets of a `random_list` (whose weight may be a variable) and the fields of \
+                a block (an iterator's `limit`, a `random`'s `chance`, an option's `name`, \
+                ...). Where the game's folder has no documentation, effects aren't looked up.",
+        summary: "An effect that neither the game, the mod nor the game's scripted effects \
+                  define.",
+        title: "Unknown effect",
+        what: "Reports a key, among the effects of a block the [lints of script the game \
+               misreads](#group-misread) walk, that is no effect the game knows.",
+        why: "The game can't run an effect it doesn't know: it logs an error and the change \
+              never happens. It is usually a misspelling, a trigger or a field written among \
+              effects (`days = 20` beside an event rather than in it), or a scripted effect \
+              that was renamed or removed.",
+    },
+    Rule {
+        code: &["UnknownLocCommand"],
+        examples: &[Example {
+            args: &["--lint"],
+            changes: None,
+            diagnostics_only: true,
+            expect: &["no localisation command `GetNmae` exists"],
+            files: &[
+                Source {
+                    path: LOCALISATION,
+                    shown: true,
+                    text: "\u{feff}l_english:
+ example.1.t:0 \"The [ROOT.GetAdjective] Crisis\"
+ example.1.d:0 \"[ROOT.GetNmae] faces [GetCrisisName].\"
+",
+                },
+                Source {
+                    path: "common/scripted_localisation/example.txt",
+                    shown: true,
+                    text: "defined_text = {
+	name = GetCrisisName
+	text = {
+		localization_key = example_crisis_name
+	}
+}
+",
+                },
+                Source {
+                    path: "../game/documentation/loc_objects_documentation.md",
+                    shown: false,
+                    text: "# Localization Objects\n\n## Country\n\n### Properties\n\
+                           **GetName**\n\n**GetAdjective**\n",
+                },
+            ],
+            title: "",
+        }],
+        fix: Some(false),
+        group: "definitions",
+        id: "unknown_loc_command",
+        notes: "A command is known if the game's `documentation/loc_objects_documentation.md` \
+                lists it, or if the mod or the game defines scripted localisation \
+                (`defined_text`, in `common/scripted_localisation`) of that name, in any case. \
+                Only the name a command ends with is looked up: what comes before it names a \
+                scope, which may be a country tag, a state, an event target or a variable. Not \
+                checked: a variable (`[?x]`), a command built with `$KEY$` or `@`, and a plain \
+                word in brackets, all lowercase or uppercase or capitalised (`[TODO]`, \
+                `[Redacted]`), which may be text meant to be shown. Every language's files are \
+                checked. Where the game's folder has no documentation, commands aren't looked \
+                up.",
+        summary: "A localisation command that the game doesn't document and no scripted \
+                  localisation defines.",
+        title: "Unknown localisation command",
+        what: "Reports the name of a command in square brackets in a localisation value, \
+               `GetNmae` of `[ROOT.GetNmae]`, that is neither a localisation object the game \
+               knows nor scripted localisation.",
+        why: "The game can't evaluate a command it doesn't know, so players see an error in \
+              place of the text. It is usually a misspelling, a command that only exists in \
+              another Paradox game, scripted localisation that was renamed or removed (often \
+              left behind in translations), or a localisation key written in brackets, which \
+              only `$KEY$` nests.",
+    },
+    Rule {
+        code: &["DuplicateDefinition"],
+        examples: &[Example {
+            args: &["--lint"],
+            changes: None,
+            diagnostics_only: true,
+            expect: &["the scripted trigger `EXA_is_at_peace` is defined already, in \
+                       common/scripted_triggers/a.txt"],
+            files: &[
+                Source {
+                    path: "common/scripted_triggers/a.txt",
+                    shown: true,
+                    text: "EXA_is_at_peace = {
+	has_war = no
+}
+",
+                },
+                Source {
+                    path: "common/scripted_triggers/b.txt",
+                    shown: true,
+                    text: "EXA_is_at_peace = {
+	has_war = no
+	has_civil_war = no
+}
+",
+                },
+            ],
+            title: "",
+        }],
+        fix: Some(false),
+        group: "definitions",
+        id: "duplicate_definition",
+        notes: "Each definition after the first, in path order, is reported. The base game's \
+                definitions aren't counted: a mod overriding them is how it changes the game. \
+                Nor are advisors' `idea_token`s, which a character's roles may share. This lint \
+                runs whether or not the game is found.",
+        summary: "An event, focus, idea, decision, decision category, modifier, scripted \
+                  effect or scripted trigger the mod defines twice.",
+        title: "Duplicate definition",
+        what: "Reports a name the mod defines again: an event's `id`, a focus's `id` in a focus \
+               tree or a shared or joint focus, an idea, a decision, a decision category, an \
+               opinion, static or dynamic modifier, a scripted effect or a scripted trigger \
+               that another definition of the same kind, in the same file or another, has \
+               already.",
+        why: "Only one of them takes effect, and which depends on the order the game reads the \
+              files in: the other is dead code, or a copy that was meant to be renamed.",
     },
     Rule {
         code: &["DuplicateDescriptorKey"],
@@ -291,12 +1057,92 @@ supported_version=\"1.17.*\"
         fix: Some(false),
         group: "descriptor",
         id: "descriptor_duplicate_key",
-        notes: "`replace_path` may repeat, and is never reported.",
+        notes: "`replace_path` may repeat; the same path twice is \
+                [Duplicate replace_path](#duplicate_replace_path).",
         summary: "A key that `descriptor.mod` gives more than once.",
         title: "Duplicate key in descriptor.mod",
         what: "Reports a key that `descriptor.mod` gives twice or more, such as two `name`s.",
         why: "Only one of the values can take effect, so the others are at best dead weight, and \
               which one wins is easy to get wrong.",
+    },
+    Rule {
+        code: &["DuplicateReplacePath"],
+        examples: &[Example {
+            args: &["--lint"],
+            changes: None,
+            diagnostics_only: true,
+            expect: &["replace_path \"common/ideas\" appears more than once in descriptor.mod."],
+            files: &[Source {
+                path: "descriptor.mod",
+                shown: true,
+                text: "version=\"1.0\"
+name=\"Example Mod\"
+replace_path=\"common/ideas\"
+replace_path=\"history/states\"
+replace_path=\"common/ideas/\"
+supported_version=\"1.17.*\"
+",
+            }],
+            title: "",
+        }],
+        fix: Some(false),
+        group: "descriptor",
+        id: "duplicate_replace_path",
+        notes: "Paths are compared without the slashes around them, as the game reads them, so \
+                `common/ideas` and `common/ideas/` are the same folder.",
+        summary: "A folder that `replace_path` replaces twice.",
+        title: "Duplicate replace_path",
+        what: "Reports a `replace_path` that `descriptor.mod`, or a launcher `.mod` file beside it, \
+               gives twice.",
+        why: "The second does nothing the first didn't, and a list with repeats is harder to keep \
+              in step with the launcher file's.",
+    },
+    Rule {
+        code: &["ReplacePathMismatch"],
+        examples: &[Example {
+            args: &["--lint"],
+            changes: None,
+            diagnostics_only: true,
+            expect: &["replace_path \"history/states\" is in descriptor.mod but not in example.mod."],
+            files: &[
+                Source {
+                    path: "descriptor.mod",
+                    shown: true,
+                    text: "version=\"1.0\"
+name=\"Example Mod\"
+replace_path=\"common/ideas\"
+replace_path=\"history/states\"
+supported_version=\"1.17.*\"
+",
+                },
+                Source {
+                    path: "example.mod",
+                    shown: true,
+                    text: "version=\"1.0\"
+name=\"Example Mod\"
+replace_path=\"common/ideas\"
+supported_version=\"1.17.*\"
+path=\"mod/example\"
+",
+                },
+            ],
+            title: "",
+        }],
+        fix: Some(false),
+        group: "descriptor",
+        id: "replace_path_mismatch",
+        notes: "Every `.mod` file in the mod's folder but `descriptor.mod` is taken for a launcher \
+                file. Paths are compared as in \
+                [Duplicate replace_path](#duplicate_replace_path).",
+        summary: "A `replace_path` that `descriptor.mod` and a launcher `.mod` file beside it don't \
+                  both give.",
+        title: "replace_path out of step",
+        what: "Compares the `replace_path`s of `descriptor.mod` with those of each other `.mod` \
+               file in the mod's folder, a launcher file kept there to copy into the game's `mod` \
+               folder, and reports each path that only one of them gives.",
+        why: "The launcher reads the `.mod` file in the game's `mod` folder and Steam reads \
+              `descriptor.mod`, so a path in only one makes the mod load different files, and \
+              fail the multiplayer checksum, depending on how it was started.",
     },
     Rule {
         code: &["DescriptorVersionMismatch"],
@@ -332,6 +1178,949 @@ supported_version=\"1.17.*\"
         why: "The launcher warns players that a mod made for another version of the game may not \
               work, which puts them off a mod that works fine; an up-to-date \
               `supported_version` also tells them it's maintained.",
+    },
+    Rule {
+        code: &["Misnamed"],
+        examples: &[
+            Example {
+                args: &["--lint"],
+                changes: None,
+                diagnostics_only: true,
+                expect: &["`is_at_war` isn't a trigger, so the game ignores it"],
+                files: &[Source {
+                    path: "common/scripted_triggers/example.txt",
+                    shown: true,
+                    text: "EXA_ready_for_war = {
+	is_at_war = no
+	stability > 0.5
+}
+",
+                }],
+                title: "",
+            },
+            Example {
+                args: &["--fix"],
+                changes: Some(&["2 misnamed triggers renamed"]),
+                diagnostics_only: false,
+                expect: &[],
+                files: &[Source {
+                    path: "common/scripted_triggers/example.txt",
+                    shown: true,
+                    text: "EXA_ready_for_war = {
+	is_at_war = no
+	stability > 0.5
+}
+",
+                }],
+                title: "",
+            },
+        ],
+        fix: Some(true),
+        group: "misread",
+        id: "misnamed",
+        notes: "Only blocks the game reads as triggers or runs as effects are checked (see \
+                [where triggers and effects are](#group-misread)), so a variable named \
+                `stability` in `check_variable` is fine, as is the effect `army_experience = 10`. \
+                [`--fix`](#--fix) renames a trigger whose meaning is certain; the misnamed \
+                iterators go through other states than the name says, so they are only \
+                reported.",
+        summary: "A trigger or effect under a name that isn't one, from a list of common \
+                  mix-ups.",
+        title: "Misnamed trigger or effect",
+        what: "Reports these triggers and effects, which the game doesn't know, with the one \
+               meant:
+
+- triggers: `is_at_war` (`has_war`); `stability`, `war_support`, `political_power`, \
+`manpower`, `army_experience`, `navy_experience`, `air_experience`, `legitimacy` and `fuel` \
+(`has_stability` and so on); `has_command_power`, `has_threat` and `has_surrender_progress` \
+(`command_power`, `threat`, `surrender_progress`); `any_owned_controlled_state` \
+(`any_controlled_state`); `is_in_faction` given a country (`is_in_faction_with`);
+- effects: `event_country`, `event_news` and `event_state` (`country_event` and so on); \
+`every_owned_controlled_state` (`every_controlled_state`).",
+        why: "The game ignores a trigger or effect it doesn't know, usually without a word in \
+              `error.log`, so the block does less than it says.",
+    },
+    Rule {
+        code: &["LimitInElse"],
+        examples: &[Example {
+            args: &["--fix"],
+            changes: Some(&["1 else made an else_if"]),
+            diagnostics_only: false,
+            expect: &[],
+            files: &[Source {
+                path: "common/scripted_effects/example.txt",
+                shown: true,
+                text: "EXA_reward = {
+	if = {
+		limit = { has_war = yes }
+		add_war_support = 0.05
+	}
+	else = {
+		limit = { has_stability < 0.5 }
+		add_stability = 0.05
+	}
+}
+",
+            }],
+            title: "",
+        }],
+        fix: Some(true),
+        group: "misread",
+        id: "limit_in_else",
+        notes: "[`--fix`](#--fix) makes the branch an `else_if`, which is what a `limit` there \
+                means.",
+        summary: "A `limit` in an `else`.",
+        title: "limit in else",
+        what: "Reports a `limit` in an `else` block, of effects or of triggers.",
+        why: "An `else` runs when no branch before it did; it has no condition of its own. The \
+              game logs an error for the `limit` rather than make the branch conditional.",
+    },
+    Rule {
+        code: &["BareWord"],
+        examples: &[Example {
+            args: &["--lint"],
+            changes: None,
+            diagnostics_only: true,
+            expect: &["`EXA_is_ready` stands alone"],
+            files: &[Source {
+                path: "common/scripted_effects/example.txt",
+                shown: true,
+                text: "EXA_reward = {
+	if = {
+		limit = { NOT = { EXA_is_ready } }
+		add_political_power = 50
+	}
+}
+",
+            }],
+            title: "",
+        }],
+        fix: Some(false),
+        group: "misread",
+        id: "bare_word",
+        notes: "Lists in the arguments of a trigger or effect (`add_ideas = { a b }`) are not \
+                checked: only blocks the game reads as triggers or runs as effects are.",
+        summary: "A lone word where a trigger or effect belongs.",
+        title: "Lone word",
+        what: "Reports a word with no `=` and no value in a block of triggers or effects, such \
+               as `EXA_is_ready` for `EXA_is_ready = yes`, and a quoted string standing alone \
+               there, which is usually what is left when a quote inside a quoted string ends it \
+               early.",
+        why: "A trigger or effect needs a value: the game skips a lone word.",
+    },
+    Rule {
+        code: &["VariableComparison"],
+        examples: &[Example {
+            args: &["--fix"],
+            changes: Some(&["1 comparison rewritten"]),
+            diagnostics_only: false,
+            expect: &[],
+            files: &[Source {
+                path: "common/scripted_triggers/example.txt",
+                shown: true,
+                text: "EXA_has_enough_reserves = {
+	check_variable = { EXA_reserves >= 5 }
+}
+",
+            }],
+            title: "",
+        }],
+        fix: Some(true),
+        group: "misread",
+        id: "variable_comparison",
+        notes: "[`--fix`](#--fix) writes the long form when the `check_variable` holds just the \
+                comparison.",
+        summary: "`>=` or `<=` in the short form of `check_variable`.",
+        title: "Variable comparison",
+        what: "Reports `check_variable = { x >= 5 }` and `check_variable = { x <= 5 }`. The short \
+               form takes `=`, `<` and `>`, as the game's documentation lists; for the others, \
+               write the long form, `check_variable = { var = x value = 5 compare = \
+               greater_than_or_equals }`.",
+        why: "The short form never matches with `>=` or `<=`, so the trigger is never true.",
+    },
+    Rule {
+        code: &["MathBesideValue"],
+        examples: &[Example {
+            args: &["--lint"],
+            changes: None,
+            diagnostics_only: true,
+            expect: &["`add` beside `value` isn't arithmetic"],
+            files: &[Source {
+                path: "common/scripted_effects/example.txt",
+                shown: true,
+                text: "EXA_count_reserves = {
+	set_variable = { var = EXA_reserves value = EXA_base add = 3 }
+}
+",
+            }],
+            title: "",
+        }],
+        fix: Some(false),
+        group: "misread",
+        id: "math_beside_value",
+        notes: "",
+        summary: "Arithmetic beside a variable effect's `value`, rather than in it.",
+        title: "Arithmetic beside value",
+        what: "Reports `add`, `subtract`, `multiply`, `divide`, `modulo`, `min` or `max` beside \
+               the `value` of `set_variable` and the other effects that set or change a \
+               variable. The arithmetic goes inside the value: `value = { value = EXA_base add \
+               = 3 }`.",
+        why: "The effect takes `var`, `value` and `tooltip`, and ignores the rest: the \
+              arithmetic doesn't happen.",
+    },
+    Rule {
+        code: &["FractionScale"],
+        examples: &[Example {
+            args: &["--lint"],
+            changes: None,
+            diagnostics_only: true,
+            expect: &["`has_stability` is a value from 0 to 1, so it is never 50"],
+            files: &[Source {
+                path: "common/scripted_triggers/example.txt",
+                shown: true,
+                text: "EXA_is_stable = {
+	has_stability > 50
+}
+",
+            }],
+            title: "",
+        }],
+        fix: Some(false),
+        group: "misread",
+        id: "fraction_scale",
+        notes: "Only numbers written out are checked, not variables. The game's documentation \
+                says `threat` is a value from 0 to 1 too, but vanilla compares it with \
+                percentages as often, so it isn't checked.",
+        summary: "`has_stability` or `has_war_support` compared with a percentage.",
+        title: "Percentage for a fraction",
+        what: "Reports `has_stability` and `has_war_support` compared with a number over 1. \
+               Stability and war support go from 0 to 1 (0.5 is 50%).",
+        why: "No stability is over 1, so `has_stability > 50` is never true, and \
+              `has_stability < 50` always is.",
+    },
+    Rule {
+        code: &["StatEffectMagnitude"],
+        examples: &[Example {
+            args: &["--lint"],
+            changes: None,
+            diagnostics_only: true,
+            expect: &["`add_stability` takes a fraction (0.05 is 5%), so 5 is 500%"],
+            files: &[Source {
+                path: "common/scripted_effects/example.txt",
+                shown: true,
+                text: "EXA_reward = {
+	add_stability = 5
+}
+",
+            }],
+            title: "",
+        }],
+        fix: Some(false),
+        group: "misread",
+        id: "stat_effect_magnitude",
+        notes: "Only numbers written out are checked, not variables. Vanilla writes these \
+                effects with fractions over 4,000 times, and with a percentage once.",
+        summary: "`add_stability`, `add_war_support`, `set_stability` or `set_war_support` given \
+                  a percentage.",
+        title: "Percentage for a stat effect",
+        what: "Reports `add_stability`, `add_war_support`, `set_stability` and \
+               `set_war_support` given a number over 1, or under -1. They take fractions: \
+               `add_stability = 0.05` adds 5%.",
+        why: "`add_stability = 5` adds 500%, which the cap of 100% hides: the effect does far \
+              more than the 5% meant.",
+    },
+    Rule {
+        code: &["ClampBounds"],
+        examples: &[Example {
+            args: &["--lint"],
+            changes: None,
+            diagnostics_only: true,
+            expect: &["`clamp_variable` has a `min` of 10 above its `max` of 0"],
+            files: &[Source {
+                path: "common/scripted_effects/example.txt",
+                shown: true,
+                text: "EXA_clamp_reserves = {
+	clamp_variable = { var = EXA_reserves min = 10 max = 0 }
+}
+",
+            }],
+            title: "",
+        }],
+        fix: Some(false),
+        group: "misread",
+        id: "clamp_bounds",
+        notes: "Only numbers written out are checked, not variables.",
+        summary: "A `clamp_variable` whose `min` is above its `max`.",
+        title: "Clamp bounds",
+        what: "Reports `clamp_variable` and `clamp_temp_variable` whose `min` is a number above \
+               its `max`.",
+        why: "The game takes the larger of the variable and `min` after the smaller of it and \
+              `max`, so the variable always ends up at `min`.",
+    },
+    Rule {
+        code: &["EffectArgument"],
+        examples: &[Example {
+            args: &["--lint"],
+            changes: None,
+            diagnostics_only: true,
+            expect: &["`while_loop_effect` has no `max_iterations`"],
+            files: &[Source {
+                path: "common/scripted_effects/example.txt",
+                shown: true,
+                text: "EXA_spend_reserves = {
+	while_loop_effect = {
+		limit = { check_variable = { EXA_reserves > 0 } }
+		max_iterations = 10
+		subtract_from_variable = { EXA_reserves = 1 }
+	}
+}
+",
+            }],
+            title: "",
+        }],
+        fix: Some(false),
+        group: "misread",
+        id: "effect_argument",
+        notes: "",
+        summary: "An argument an effect doesn't take, or of the wrong kind.",
+        title: "Effect argument",
+        what: "Reports `max_iterations` in a `while_loop_effect`, which has no such field (the \
+               game stops every loop after 1,000 iterations), and a `random_select_amount` that \
+               isn't a whole number.",
+        why: "The effect ignores the argument, so it doesn't do what the argument says.",
+    },
+    Rule {
+        code: &["OutOfOrder"],
+        examples: &[Example {
+            args: &["--lint"],
+            changes: None,
+            diagnostics_only: true,
+            expect: &["this focus is placed relative to `EXA_national_plan`, which comes later"],
+            files: &[
+                Source {
+                    path: "common/national_focus/example.txt",
+                    shown: true,
+                    text: "focus_tree = {
+	id = EXA_focus_tree
+
+	focus = {
+		id = EXA_army_reform
+		relative_position_id = EXA_national_plan
+		x = -1
+		y = 1
+		cost = 10
+	}
+
+	focus = {
+		id = EXA_national_plan
+		x = 5
+		y = 0
+		cost = 10
+	}
+}
+",
+                },
+                Source {
+                    path: LOCALISATION,
+                    shown: false,
+                    text: "\u{feff}l_english:
+ EXA_army_reform:0 \"Army Reform\"
+ EXA_national_plan:0 \"National Plan\"
+",
+                },
+            ],
+            title: "",
+        }],
+        fix: Some(false),
+        group: "logic",
+        id: "out_of_order",
+        notes: "[Focus sorting](#sort_focuses) puts each focus after the focus it is placed \
+                relative to, so this is only left in a file `--format` can't sort.",
+        summary: "A focus placed relative to a focus later in its file.",
+        title: "Focus before its position",
+        what: "Reports a focus whose `relative_position_id` names a focus that comes later in \
+               the same file.",
+        why: "The game places focuses in file order, so the later focus has no position yet: \
+              in vanilla, no focus comes before the focus it is placed by.",
+    },
+    Rule {
+        code: &["ContradictoryAnd"],
+        examples: &[Example {
+            args: &["--lint"],
+            changes: None,
+            diagnostics_only: true,
+            expect: &["`tag` can't be both `USA` and `CHI`"],
+            files: &[Source {
+                path: "common/scripted_triggers/example.txt",
+                shown: true,
+                text: "EXA_is_pacific_power = {
+	tag = USA
+	tag = CHI
+}
+",
+            }],
+            title: "",
+        }],
+        fix: Some(false),
+        group: "logic",
+        id: "contradictory_and",
+        notes: "Not in `OR`, `NOT` or `count_triggers`, and only for values written out: `tag = \
+                ROOT` may be either.",
+        summary: "Two values of a trigger with one value, where both must be true.",
+        title: "Contradictory triggers",
+        what: "Reports two different values of `tag`, `original_tag`, `has_government` or \
+               `has_country_leader_ideology` in one block whose triggers must all be true. To \
+               accept either, put them in an `OR`.",
+        why: "A country has one tag and one government, so the block is never true.",
+    },
+    Rule {
+        code: &["ShadowedBranch"],
+        examples: &[Example {
+            args: &["--lint"],
+            changes: None,
+            diagnostics_only: true,
+            expect: &["this `else_if` never runs"],
+            files: &[Source {
+                path: "common/scripted_effects/example.txt",
+                shown: true,
+                text: "EXA_reward = {
+	if = {
+		limit = { has_army_experience > 50 }
+		add_political_power = 50
+	}
+	else_if = {
+		limit = { has_army_experience > 100 }
+		add_political_power = 100
+	}
+}
+",
+            }],
+            title: "",
+        }],
+        fix: Some(false),
+        group: "logic",
+        id: "shadowed_branch",
+        notes: "A `limit` implies an earlier one when it holds each of that one's triggers, or \
+                a comparison with a number strictly past the earlier one's (`> 100` past `> 50`). \
+                Some triggers read `>` as `>=`, so an equal number isn't counted.",
+        summary: "An `else_if` that never runs, because an earlier branch catches everything it \
+                  would.",
+        title: "Shadowed branch",
+        what: "Reports an `else_if` whose `limit` is only true when the `limit` of a branch \
+               before it in the same chain is too.",
+        why: "The first branch whose `limit` is true runs, so the `else_if` never does. Usually \
+              the branches are in the wrong order, or a `limit` was copied without changing it.",
+    },
+    Rule {
+        code: &["TautologicalOr"],
+        examples: &[Example {
+            args: &["--lint"],
+            changes: None,
+            diagnostics_only: true,
+            expect: &["this `OR` has both `is_ai = yes` and `is_ai = no`"],
+            files: &[Source {
+                path: "common/scripted_triggers/example.txt",
+                shown: true,
+                text: "EXA_can_surrender = {
+	OR = {
+		is_ai = yes
+		is_ai = no
+	}
+}
+",
+            }],
+            title: "",
+        }],
+        fix: Some(false),
+        group: "logic",
+        id: "tautological_or",
+        notes: "",
+        summary: "An `OR` that is always true.",
+        title: "Always-true OR",
+        what: "Reports an `OR` holding one trigger set both to `yes` and to `no`.",
+        why: "One of the two is always true, so the `OR` is too: usually one of them was meant \
+              to be another trigger.",
+    },
+    Rule {
+        code: &["DuplicateCondition"],
+        examples: &[Example {
+            args: &["--lint"],
+            changes: None,
+            diagnostics_only: true,
+            expect: &["this trigger is written twice in the same block"],
+            files: &[Source {
+                path: "common/scripted_triggers/example.txt",
+                shown: true,
+                text: "EXA_has_city = {
+	OR = {
+		has_state_category = town
+		has_state_category = city
+		has_state_category = town
+	}
+}
+",
+            }],
+            title: "",
+        }],
+        fix: Some(false),
+        group: "logic",
+        id: "duplicate_condition",
+        notes: "Triggers compare as the game reads them, whatever their spacing. Not in \
+                `count_triggers`, where a trigger written twice counts twice, nor among \
+                effects, which may run twice.",
+        summary: "A trigger written twice in one block.",
+        title: "Duplicate trigger",
+        what: "Reports a trigger written twice in one block of triggers.",
+        why: "The second changes nothing, and is usually a copy that was meant to be changed.",
+    },
+    Rule {
+        code: &["SelfFiringEvent"],
+        examples: &[Example {
+            args: &["--lint"],
+            changes: None,
+            diagnostics_only: true,
+            expect: &["event `example.1` fires itself from its `immediate` with no delay"],
+            files: &[Source {
+                path: "events/example.txt",
+                shown: true,
+                text: "add_namespace = example
+
+country_event = {
+	id = example.1
+	hidden = yes
+	is_triggered_only = yes
+
+	immediate = {
+		add_political_power = 1
+		country_event = example.1
+	}
+}
+",
+            }],
+            title: "",
+        }],
+        fix: Some(false),
+        group: "logic",
+        id: "self_firing_event",
+        notes: "Only fires in the event's `immediate` itself, or a `hidden_effect` in it, count: \
+                a fire in an `if`, or from an option the player picks, may stop.",
+        summary: "An event that fires itself, with no delay, every time it fires.",
+        title: "Event firing itself",
+        what: "Reports an event whose `immediate` fires the event itself with no `days`, \
+               `hours`, `months` or `random_days`.",
+        why: "Each firing fires it again at once, so it never stops and the game hangs.",
+    },
+    Rule {
+        code: &["AllowedIsStatic"],
+        examples: &[Example {
+            args: &["--lint"],
+            changes: None,
+            diagnostics_only: true,
+            expect: &["`allowed` is checked once, when the game starts"],
+            files: &[Source {
+                path: "common/decisions/example.txt",
+                shown: true,
+                text: "EXA_category = {
+	EXA_raise_funds = {
+		allowed = {
+			tag = EXA
+			has_war = yes
+		}
+		cost = 50
+	}
+}
+",
+            }],
+            title: "",
+        }],
+        fix: Some(false),
+        group: "logic",
+        id: "allowed_is_static",
+        notes: "These triggers are reported: `check_variable`, `controls_state`, `date`, \
+                `has_army_manpower`, `has_capitulated`, `has_completed_focus`, \
+                `has_country_flag`, `has_global_flag`, `has_government`, `has_idea`, \
+                `has_manpower`, `has_opinion`, `has_political_power`, `has_stability`, \
+                `has_war`, `has_war_support`, `is_in_faction`, `is_puppet`, `is_subject`, \
+                `num_of_civilian_factories`, `num_of_factories`, `num_of_military_factories` \
+                and `owns_state`.",
+        summary: "A decision's `allowed` checking what changes in play.",
+        title: "Changing triggers in allowed",
+        what: "Reports triggers in the `allowed` of a decision or decision category that check \
+               what changes during a game, such as `has_war` or `has_completed_focus`. They \
+               belong in `visible` or `available`.",
+        why: "The game checks `allowed` once, when the game starts or a save loads, to know \
+              whether a country has the decision at all, so it doesn't see the trigger change.",
+    },
+    Rule {
+        code: &["DecisionFieldKind"],
+        examples: &[Example {
+            args: &["--lint"],
+            changes: None,
+            diagnostics_only: true,
+            expect: &["`timeout_effect` is a field of a mission"],
+            files: &[Source {
+                path: "common/decisions/example.txt",
+                shown: true,
+                text: "EXA_category = {
+	EXA_raise_funds = {
+		cost = 50
+		complete_effect = { add_political_power = 100 }
+		timeout_effect = { add_stability = -0.05 }
+	}
+}
+",
+            }],
+            title: "",
+        }],
+        fix: Some(false),
+        group: "logic",
+        id: "decision_field_kind",
+        notes: "",
+        summary: "A field that does nothing in the kind of decision it is in.",
+        title: "Field of another kind of decision",
+        what: "Reports a mission's fields (`timeout_effect`, `activation`, \
+               `selectable_mission = yes`) in a decision with no `days_mission_timeout`, and \
+               `cancel_if_not_visible = yes` in a decision with no `visible`.",
+        why: "The game ignores a mission's fields in a decision that isn't a mission, and a \
+              decision with no `visible` is always visible, so neither does anything.",
+    },
+    Rule {
+        code: &["ConstructionProvince"],
+        examples: &[Example {
+            args: &["--fix"],
+            changes: Some(&["1 province selector fixed"]),
+            diagnostics_only: false,
+            expect: &[],
+            files: &[Source {
+                path: "common/scripted_effects/example.txt",
+                shown: true,
+                text: "EXA_build_bunker = {
+	add_building_construction = {
+		type = bunker
+		level = 1
+		province = { province = 3529 }
+	}
+}
+",
+            }],
+            title: "",
+        }],
+        fix: Some(true),
+        group: "logic",
+        id: "construction_province",
+        notes: "",
+        summary: "A province in the `province` block of `add_building_construction` given as \
+                  `province`.",
+        title: "Construction province",
+        what: "Reports `province = 1234` inside the `province = { .. }` block of \
+               `add_building_construction`. The block selects provinces with `id`, \
+               `all_provinces` and `limit_to_*`; a province alone is written `province = 1234` \
+               without the block.",
+        why: "The block doesn't read `province`, so nothing is built.",
+    },
+    Rule {
+        code: &["TooltipHidesHidden"],
+        examples: &[Example {
+            args: &["--fix"],
+            changes: Some(&["1 hidden_trigger unwrapped"]),
+            diagnostics_only: false,
+            expect: &[],
+            files: &[Source {
+                path: "common/scripted_triggers/example.txt",
+                shown: true,
+                text: "EXA_can_reform = {
+	custom_trigger_tooltip = {
+		tooltip = EXA_can_reform_tt
+		hidden_trigger = {
+			has_war = no
+		}
+	}
+}
+",
+            }],
+            title: "",
+        }],
+        fix: Some(true),
+        group: "logic",
+        id: "tooltip_hides_hidden",
+        notes: "",
+        summary: "A `hidden_trigger` directly inside `custom_trigger_tooltip`.",
+        title: "hidden_trigger in custom_trigger_tooltip",
+        what: "Reports a `hidden_trigger` that is a direct child of a `custom_trigger_tooltip`. \
+               [`--fix`](#--fix) unwraps its triggers.",
+        why: "`custom_trigger_tooltip` shows its `tooltip` in place of its triggers, so they are \
+              hidden already.",
+    },
+    Rule {
+        code: &["NoopEffect"],
+        examples: &[Example {
+            args: &["--lint"],
+            changes: None,
+            diagnostics_only: true,
+            expect: &["this `swap_ideas` removes `EXA_reserves_1` and adds it back"],
+            files: &[Source {
+                path: "common/scripted_effects/example.txt",
+                shown: true,
+                text: "EXA_upgrade_reserves = {
+	swap_ideas = {
+		remove_idea = EXA_reserves_1
+		add_idea = EXA_reserves_1
+	}
+}
+",
+            }],
+            title: "",
+        }],
+        fix: Some(false),
+        group: "logic",
+        id: "noop_effect",
+        notes: "",
+        summary: "An effect that undoes itself.",
+        title: "Effect that does nothing",
+        what: "Reports a `swap_ideas` whose `remove_idea` and `add_idea` are the same idea.",
+        why: "It removes the idea and adds it back, which does nothing; usually the idea added \
+              was meant to be the next one.",
+    },
+    Rule {
+        code: &["SingleConditionOr"],
+        examples: &[Example {
+            args: &["--fix"],
+            changes: Some(&["1 single-condition OR unwrapped"]),
+            diagnostics_only: false,
+            expect: &[],
+            files: &[Source {
+                path: "common/scripted_triggers/example.txt",
+                shown: true,
+                text: "EXA_can_reform = {
+	OR = {
+		has_war = no
+	}
+	has_stability > 0.5
+}
+",
+            }],
+            title: "",
+        }],
+        fix: Some(true),
+        group: "simplify",
+        id: "single_condition_or",
+        notes: "An `OR` with a comment inside is reported but not unwrapped.",
+        summary: "An `OR` holding one trigger.",
+        title: "OR of one trigger",
+        what: "Reports an `OR` with exactly one trigger in it. [`--fix`](#--fix) unwraps it, \
+               taking a level of indentation off its lines.",
+        why: "An `OR` of one trigger is just that trigger, one level deeper.",
+    },
+    Rule {
+        code: &["RedundantAnd"],
+        examples: &[Example {
+            args: &["--fix"],
+            changes: Some(&["1 redundant AND unwrapped"]),
+            diagnostics_only: false,
+            expect: &[],
+            files: &[Source {
+                path: "common/scripted_triggers/example.txt",
+                shown: true,
+                text: "EXA_can_reform = {
+	AND = {
+		has_war = no
+		has_stability > 0.5
+	}
+}
+",
+            }],
+            title: "",
+        }],
+        fix: Some(true),
+        group: "simplify",
+        id: "redundant_and",
+        notes: "An `AND` directly in `OR`, `NOT` or `count_triggers` groups its triggers into \
+                one, and isn't reported.",
+        summary: "An `AND` where triggers are AND-ed already.",
+        title: "Redundant AND",
+        what: "Reports an `AND` in a block whose triggers must all be true anyway: a trigger \
+               block, `limit`, a scope, an iterator or another `AND`. [`--fix`](#--fix) unwraps \
+               it.",
+        why: "Its triggers mean the same without it, one level less deep.",
+    },
+    Rule {
+        code: &["ShortForm"],
+        examples: &[Example {
+            args: &["--fix"],
+            changes: Some(&["2 blocks shortened"]),
+            diagnostics_only: false,
+            expect: &[],
+            files: &[Source {
+                path: "common/scripted_effects/example.txt",
+                shown: true,
+                text: "EXA_start_crisis = {
+	set_country_flag = { flag = EXA_crisis }
+	country_event = { id = example.1 }
+}
+",
+            }],
+            title: "",
+        }],
+        fix: Some(true),
+        group: "simplify",
+        id: "short_form",
+        notes: "Only a block holding nothing else is reported: `country_event = { id = \
+                example.1 days = 3 }` needs its block.",
+        summary: "An event fire or flag written as a block holding just its name.",
+        title: "Long form",
+        what: "Reports `country_event = { id = example.1 }` (and the other event types), \
+               `set_country_flag = { flag = x }`, `has_country_flag = { flag = x }` and \
+               `clr_country_flag = { flag = x }` (and their state, global and character forms) \
+               when the block holds nothing else. [`--fix`](#--fix) writes the short form, \
+               `country_event = example.1`.",
+        why: "The short form says the same in less.",
+    },
+    Rule {
+        code: &["ExistsScope"],
+        examples: &[Example {
+            args: &["--fix"],
+            changes: Some(&["1 existence check shortened"]),
+            diagnostics_only: false,
+            expect: &[],
+            files: &[Source {
+                path: "common/scripted_triggers/example.txt",
+                shown: true,
+                text: "EXA_rival_exists = {
+	GER = { exists = yes }
+}
+",
+            }],
+            title: "",
+        }],
+        fix: Some(true),
+        group: "simplify",
+        id: "exists_scope",
+        notes: "",
+        summary: "`GER = { exists = yes }` for `country_exists = GER`.",
+        title: "Existence check",
+        what: "Reports a country's scope holding only `exists = yes`. [`--fix`](#--fix) writes \
+               `country_exists` for it.",
+        why: "`country_exists = GER` says the same without opening a scope.",
+    },
+    Rule {
+        code: &["RedundantThis"],
+        examples: &[Example {
+            args: &["--fix"],
+            changes: Some(&["1 THIS block unwrapped"]),
+            diagnostics_only: false,
+            expect: &[],
+            files: &[Source {
+                path: "common/scripted_effects/example.txt",
+                shown: true,
+                text: "EXA_reward = {
+	THIS = {
+		add_political_power = 50
+	}
+}
+",
+            }],
+            title: "",
+        }],
+        fix: Some(true),
+        group: "simplify",
+        id: "redundant_this",
+        notes: "Directly in `OR`, `NOT` or `count_triggers`, a `THIS` block groups its triggers \
+                into one, so [`--fix`](#--fix) makes it an `AND` there rather than unwrap it. A \
+                `THIS` block reading `PREV` isn't reported, since `PREV` in it is the scope it \
+                is in.",
+        summary: "A `THIS` block, which opens the scope it is in.",
+        title: "THIS block",
+        what: "Reports a `THIS = { .. }` block of triggers or effects. [`--fix`](#--fix) \
+               unwraps it.",
+        why: "`THIS` is the scope the block is in already, so it adds a level for nothing.",
+    },
+    Rule {
+        code: &["MergeableScopes"],
+        examples: &[Example {
+            args: &["--lint"],
+            changes: None,
+            diagnostics_only: true,
+            expect: &["this `GER` block follows another, so the two can be one"],
+            files: &[Source {
+                path: "common/scripted_effects/example.txt",
+                shown: true,
+                text: "EXA_reward_germany = {
+	GER = { add_political_power = 50 }
+	GER = { add_stability = 0.05 }
+}
+",
+            }],
+            title: "",
+        }],
+        fix: Some(false),
+        group: "simplify",
+        id: "mergeable_scopes",
+        notes: "Only country tags and `ROOT`, `FROM` and `THIS` (and chains of them) count, \
+                since what a scope such as `capital_scope` or `event_target:x` names may change \
+                between the blocks. Not in `OR`, `NOT`, `count_triggers` or `random_list`.",
+        summary: "Two blocks of one scope in a row.",
+        title: "Adjacent scopes",
+        what: "Reports a block of a scope that follows a block of the same scope, such as two \
+               `GER = { .. }` blocks in a row.",
+        why: "One block says the same, and shows its scope once in the tooltip rather than \
+              twice.",
+    },
+    Rule {
+        code: &["RandomListToRandom"],
+        examples: &[Example {
+            args: &["--lint"],
+            changes: None,
+            diagnostics_only: true,
+            expect: &["write `random = { chance = 30 ... }`"],
+            files: &[Source {
+                path: "common/scripted_effects/example.txt",
+                shown: true,
+                text: "EXA_maybe_reward = {
+	random_list = {
+		30 = { add_political_power = 50 }
+		70 = { }
+	}
+}
+",
+            }],
+            title: "",
+        }],
+        fix: Some(false),
+        group: "simplify",
+        id: "random_list_to_random",
+        notes: "Not when a bucket has a `modifier`, which `random` doesn't take.",
+        summary: "A `random_list` that runs its effects or nothing.",
+        title: "random_list for random",
+        what: "Reports a `random_list` of two buckets, one of them empty, and gives the \
+               `chance` of the `random` that says the same.",
+        why: "`random = { chance = 30 .. }` says it more simply.",
+    },
+    Rule {
+        code: &["RepeatedCreateUnit"],
+        examples: &[Example {
+            args: &["--lint"],
+            changes: None,
+            diagnostics_only: true,
+            expect: &["these 2 `create_unit` blocks are the same"],
+            files: &[Source {
+                path: "common/scripted_effects/example.txt",
+                shown: true,
+                text: "EXA_raise_militia = {
+	create_unit = { division = \"division_template = Militia\" owner = EXA }
+	create_unit = { division = \"division_template = Militia\" owner = EXA }
+}
+",
+            }],
+            title: "",
+        }],
+        fix: Some(false),
+        group: "simplify",
+        id: "repeated_create_unit",
+        notes: "",
+        summary: "Identical `create_unit` blocks in a row.",
+        title: "Repeated create_unit",
+        what: "Reports a run of identical `create_unit` blocks with no `count`.",
+        why: "One block with `count = 2` says the same.",
     },
     Rule {
         code: &["FocusesReordered"],
@@ -494,21 +2283,23 @@ country_event = {
             title: "",
         }],
         fix: None,
-        group: "sorting",
+        group: "spacing",
         id: "blank_line_separators",
-        notes: "Only blank lines change: a comment or another entry between two focuses or \
-                events stays where it is. A file counts one blank-line fix when its separators \
-                change but nothing moves; when focuses or events move, the moves are counted \
-                instead.",
-        summary: "Exactly one blank line between the focuses of a tree, and between the events of \
-                  a file.",
-        title: "Blank lines between focuses and events",
-        what: "Wherever [focus sorting](#sort_focuses) and [event sorting](#sort_events) apply, \
-               the gap of blank lines between two focuses of a tree, or two events of a file, \
-               becomes exactly one blank line: none become one, and several become one. This \
-               happens whether or not anything moves.",
-        why: "Each focus and event stands apart the same way, as in vanilla, and sorting never \
-              leaves blocks run together or far apart.",
+        notes: "Only blank lines change: a comment or another entry between two definitions stays \
+                where it is, and a block whose entries share lines is left alone. A focus or \
+                event file counts one blank-line fix when its separators change but nothing \
+                moves; when focuses or events move, the moves are counted instead. In decision \
+                and technology files each gap changed counts one.",
+        summary: "Exactly one blank line between the focuses of a tree, the events of a file, the \
+                  decisions of a category and the technologies of a file.",
+        title: "Blank lines between definitions",
+        what: "The gap of blank lines between two definitions becomes exactly one blank line: \
+               none become one, and several become one. This applies between the focuses of a \
+               tree and the events of a file, wherever [focus sorting](#sort_focuses) and [event \
+               sorting](#sort_events) apply, whether or not anything moves; and between the \
+               decisions of a category and the technologies of a file.",
+        why: "Each definition stands apart the same way, as in vanilla, and sorting never leaves \
+              blocks run together or far apart.",
     },
     Rule {
         code: &["FieldsReordered"],
@@ -562,7 +2353,7 @@ apart from fields by them, stay where they are.",
         code: &["BlocksJoined"],
         examples: &[Example {
             args: &["--format"],
-            changes: Some(&["3 blocks joined onto one line"]),
+            changes: Some(&["5 blocks joined onto one line"]),
             diagnostics_only: false,
             expect: &[],
             files: &[Source {
@@ -570,6 +2361,10 @@ apart from fields by them, stay where they are.",
                 shown: true,
                 text: "focus_tree = {
 	id = EXA_focus_tree
+	continuous_focus_position = {
+		x = 50
+		y = 1200
+	}
 
 	focus = {
 		id = EXA_army_reform
@@ -585,6 +2380,11 @@ apart from fields by them, stay where they are.",
 		available = {
 			has_war = no
 			has_government = democratic
+		}
+		bypass = {
+			NOT = {
+				has_government = democratic
+			}
 		}
 		search_filters = {
 			FOCUS_FILTER_ARMY_XP
@@ -603,27 +2403,70 @@ apart from fields by them, stay where they are.",
         fix: None,
         group: "blocks",
         id: "join_short_blocks",
-        notes: "Blocks with more than one `key = value` entry, a nested block, a comment or a \
+        notes: "Blocks with more than one `key = value` entry (but a position), a comment or a \
                 multi-line string stay as they are, and so do empty blocks, which vanilla mostly \
-                writes over two lines. Joining is one-way: a block already on one line is never \
-                split, however long.",
-        summary: "Joins a block holding one `key = value`, or a list of values, onto one line \
-                  when it fits.",
+                writes over two lines. When a chain doesn't fit, its inner blocks may still be \
+                joined. Joining is one-way: a block already on one line is never split, however \
+                long.",
+        summary: "Joins a block holding one `key = value`, a list of values, a position, or a \
+                  chain of such blocks onto one line when it fits.",
         title: "Joining short blocks",
         what: "Joins a block written over several lines onto one line, as `key = { focus = \
-               EXA_national_plan }`, when it holds exactly one `key = value` entry (or another \
-               comparison, such as `has_political_power > 100`) or only bare values, has no \
-               comment, isn't a definition block (a focus, decision, event, ...), and the line \
-               it makes fits in [`--max-width`](#--max-width) columns, a tab counting as \
+               EXA_national_plan }`, when it holds one of:\n\n- exactly one `key = value` entry, \
+               or another comparison, such as `has_political_power > 100`;\n- only bare \
+               values;\n- just an `x = ..` and a `y = ..`: a position, as \
+               `continuous_focus_position = { x = 50 y = 1200 }`;\n- exactly one entry whose \
+               block could be joined so itself, making a chain: `bypass = { NOT = { \
+               has_government = democratic } }`.\n\nThe block mustn't hold a comment, be a \
+               definition block (a focus, decision, event, ...) or hold one, and the line it \
+               makes must fit in [`--max-width`](#--max-width) columns, a tab counting as \
                {{tab_width}}.",
         why: "`prerequisite = { focus = EXA_national_plan }` says in one line what took three, \
               as vanilla writes it, so files are shorter and quicker to scan.",
     },
     Rule {
+        code: &["DefinitionsSplit"],
+        examples: &[Example {
+            args: &["--format"],
+            changes: Some(&["1 definition split over lines"]),
+            diagnostics_only: false,
+            expect: &[],
+            files: &[Source {
+                path: "common/ideas/example.txt",
+                shown: true,
+                text: "ideas = {
+	country = {
+		EXA_militia = { picture = generic_infantry modifier = { stability_factor = 0.05 } }
+	}
+}
+",
+            }],
+            title: "",
+        }],
+        fix: None,
+        group: "blocks",
+        id: "split_definitions",
+        notes: "A definition's smaller parts, which vanilla writes on one line, stay as they \
+                are: an event's block `desc`, a focus's `offset`, a focus tree's `shortcut` and \
+                `inlay_window`, and a technology's `folder` and `path`. So does a definition \
+                with one field.",
+        summary: "Puts each field of a definition written on one line on a line of its own.",
+        title: "Splitting definitions",
+        what: "A definition block (an idea, a technology, a decision, an event, a focus, a \
+               character, ...) written on one line with two or more fields is split, each field \
+               on a line of its own one tab further in than the definition, and its `}` on a \
+               line of its own. The fields are copied as they are, so a short block inside one \
+               stays on one line.",
+        why: "A definition is something a reader looks up, and its fields are what they look \
+              for: vanilla writes every one over several lines. [Joining short \
+              blocks](#join_short_blocks) never joins a definition, so the two rules never \
+              undo each other.",
+    },
+    Rule {
         code: &["SpacingFixed"],
         examples: &[Example {
             args: &["--format"],
-            changes: Some(&["5 spacing fixes"]),
+            changes: Some(&["6 spacing fixes"]),
             diagnostics_only: false,
             expect: &[],
             files: &[Source {
@@ -633,7 +2476,7 @@ apart from fields by them, stay where they are.",
 	EXA_build_factory = {
 		icon=generic_industry
 		available = {has_war = no}
-		cost   =   50
+		cost   =   50	 	fire_only_once = yes
 		modifier = {  political_power_gain=0.1  }
 		ai_will_do = {
 			base = 5
@@ -648,17 +2491,197 @@ apart from fields by them, stay where they are.",
         fix: None,
         group: "spacing",
         id: "normalise_spacing",
-        notes: "A gap holding a line break or a comment is left alone, and quoted strings are \
-                copied as they are.",
-        summary: "One space around operators, and inside the braces of one-line blocks.",
+        notes: "A gap holding a line break or a comment is left alone, so comments lined up after \
+                entries stay lined up, and quoted strings are copied as they are.",
+        summary: "One space around operators, between entries on a line, and inside the braces \
+                  of one-line blocks.",
         title: "Spacing",
         what: "Puts exactly one space between a key and its operator, an operator and its value, \
-               a key and the `{` of a block with no operator, and a tag and its `{` (`rgb { .. \
-               }`), where the gap holds only spaces and tabs. Every block on one line is \
-               rewritten in the same form: `{ }` when empty, else `{ `, its entries separated by \
-               single spaces, and ` }`.",
+               a key and the `{` of a block with no operator, a tag and its `{` (`rgb { .. }`), \
+               two entries on one line, and a brace and an entry on its line, where the gap \
+               holds only spaces and tabs. Every block on one line is rewritten in the same \
+               form: `{ }` when empty, else `{ `, its entries separated by single spaces, and ` \
+               }`.",
         why: "`x=-1`, `x = -1` and `x =  -1` mean the same: writing it one way keeps files \
               consistent, and diffs about what changed.",
+    },
+    Rule {
+        code: &["LinesIndented"],
+        examples: &[Example {
+            args: &["--format"],
+            changes: Some(&["6 lines re-indented"]),
+            diagnostics_only: false,
+            expect: &[],
+            files: &[Source {
+                path: "common/decisions/example.txt",
+                shown: true,
+                text: "EXA_decisions = {
+    EXA_build_factory = {
+        icon = generic_industry
+      available = { has_war = no }
+		cost = 50
+    # Pays for itself
+    #   in a year.
+		modifier = { political_power_gain = 0.1 }
+    }
+}
+",
+            }],
+            title: "",
+        }],
+        fix: None,
+        group: "spacing",
+        id: "indent",
+        notes: "Lines inside a quoted string that spans lines keep their indentation, which is \
+                part of the text. Blank lines are left to [blank lines](#blank_lines) and \
+                [trailing whitespace](#trailing_whitespace).",
+        summary: "Indents each line with one tab per block it is in.",
+        title: "Indentation",
+        what: "Indents each line with one tab for each block it is inside. A line starting with \
+               `}` sits one level out, however many `}` follow it, and a line opening two blocks \
+               (`if = { limit = {`) counts both for the lines after it. A run of comment lines \
+               moves as one: its least indented line goes to the depth, and the others keep how \
+               much further in they are, as tabs and then spaces, so a banner or commented-out \
+               code keeps its shape.",
+        why: "Indentation is how a reader sees which block a line is in. Where it disagrees \
+              with the braces, as it does on thousands of vanilla's lines, the file looks like \
+              one thing and the game reads another. Tabs are what vanilla indents with.",
+    },
+    Rule {
+        code: &["BlankLinesRemoved"],
+        examples: &[Example {
+            args: &["--format"],
+            changes: Some(&["3 blank lines removed"]),
+            diagnostics_only: false,
+            expect: &[],
+            files: &[Source {
+                path: "common/decisions/example.txt",
+                shown: true,
+                text: "EXA_decisions = {
+
+	EXA_build_factory = {
+		icon = generic_industry
+
+
+		available = { has_war = no }
+		cost = 50
+
+	}
+}
+",
+            }],
+            title: "",
+        }],
+        fix: None,
+        group: "spacing",
+        id: "blank_lines",
+        notes: "A blank line after a `{` followed by a comment on its line stays, as do the blank \
+                lines inside a quoted string. Blank lines at the end of a file are [the final \
+                line break](#final_newline)'s.",
+        summary: "No more than one blank line in a row, and none just inside a block's braces.",
+        title: "Blank lines",
+        what: "Removes the blank lines that separate nothing: all but one of two or more in a \
+               row, those at the start of the file, those just after a `{` that ends its line, \
+               and those just before a `}` that starts its line.",
+        why: "One blank line is enough to set things apart. More, or one just inside a block, \
+              spreads the file out without saying anything.",
+    },
+    Rule {
+        code: &["TrailingWhitespace"],
+        examples: &[Example {
+            args: &["--format"],
+            changes: Some(&["2 lines with trailing whitespace trimmed"]),
+            diagnostics_only: false,
+            expect: &[],
+            files: &[Source {
+                path: "common/decisions/example.txt",
+                shown: true,
+                text: "EXA_decisions = {
+	EXA_build_factory = {
+		icon = generic_industry  \x20
+		cost = 50\t
+	}
+}
+",
+            }],
+            title: "",
+        }],
+        fix: None,
+        group: "spacing",
+        id: "trailing_whitespace",
+        notes: "Spaces at the end of a line inside a quoted string that spans lines are part of \
+                the text, and stay. Localisation files are trimmed too, but the lines that \
+                [Broken localisation line](#loc_line) reports.",
+        summary: "Removes the spaces and tabs at the ends of lines.",
+        title: "Trailing whitespace",
+        what: "Removes the spaces and tabs that end a line.",
+        why: "They can't be seen, so they change only by accident, and each such change is a \
+              line in a diff that says nothing.",
+    },
+    Rule {
+        code: &["LineEndingsFixed"],
+        examples: &[Example {
+            args: &["--format"],
+            changes: Some(&["2 line endings made consistent"]),
+            diagnostics_only: false,
+            expect: &[],
+            files: &[Source {
+                path: "common/decisions/example.txt",
+                shown: true,
+                text: "EXA_decisions = {
+	EXA_build_factory = {\r
+		icon = generic_industry\r
+		cost = 50
+	}
+}
+",
+            }],
+            title: "The file ends two of its lines with `CR LF`, and the others with `LF`.",
+        }],
+        fix: None,
+        group: "spacing",
+        id: "line_endings",
+        notes: "A file whose lines all end the same way is left alone, whichever way that is: git \
+                checks files out with `CR LF` on Windows and `LF` elsewhere, and either is \
+                fine. Localisation files get the same.",
+        summary: "Gives a file's lines one kind of line ending.",
+        title: "Line endings",
+        what: "In a file whose lines end with both `LF` and `CR LF`, every line gets the kind \
+               most of them already have (`LF` when it's a tie).",
+        why: "A file mixing the two is an editor's accident. Editors show it as it is, \
+              some with stray `^M` marks, and the lines that differ show up in diffs.",
+    },
+    Rule {
+        code: &["FinalNewline"],
+        examples: &[Example {
+            args: &["--format"],
+            changes: Some(&["1 final line break fixed"]),
+            diagnostics_only: false,
+            expect: &[],
+            files: &[Source {
+                path: "common/decisions/example.txt",
+                shown: true,
+                text: "EXA_decisions = {
+	EXA_build_factory = {
+		icon = generic_industry
+		cost = 50
+	}
+}",
+            }],
+            title: "",
+        }],
+        fix: None,
+        group: "spacing",
+        id: "final_newline",
+        notes: "A file of nothing but blank lines is left empty (a localisation file keeps its \
+                byte order mark). Localisation files get the same.",
+        summary: "Ends each file with exactly one line break.",
+        title: "Final line break",
+        what: "Ends each file with exactly one line break: one is added where the last line has \
+               none, and blank lines after the last line are removed.",
+        why: "Text files end with a line break by convention, and tools that join or compare \
+              files expect it: without one, the next edit to the last line also shows a change \
+              to the line break.",
     },
     Rule {
         code: &["CommentsReflowed"],
@@ -753,6 +2776,67 @@ A paragraph with no line too wide is never touched: lines that fit are never joi
 wider only for holding a single word, such as a URL, is no reason to rewrap.",
         why: "Long comment lines run off the side of editors and diffs, and rewrapping them by hand \
               after every edit is tedious.",
+    },
+    Rule {
+        code: &["ByteOrderMark"],
+        examples: &[Example {
+            args: &["--format"],
+            changes: Some(&["1 byte order mark fixed"]),
+            diagnostics_only: false,
+            expect: &[],
+            files: &[Source {
+                path: LOCALISATION,
+                shown: true,
+                text: "l_english:
+ example.1.t:0 \"The Example Crisis\"
+",
+            }],
+            title: "The file starts without a byte order mark.",
+        }],
+        fix: None,
+        group: "localisation_files",
+        id: "byte_order_mark",
+        notes: "An empty file is left empty.",
+        summary: "Starts each localisation file with exactly one byte order mark.",
+        title: "Byte order mark",
+        what: "Starts each localisation file with exactly one UTF-8 byte order mark: one is added \
+               where there is none, and any more are removed.",
+        why: "The game reads a localisation file only if it starts with a byte order mark, and \
+              many editors drop the mark when they save.",
+    },
+    Rule {
+        code: &["LocalisationLaidOut"],
+        examples: &[Example {
+            args: &["--format"],
+            changes: Some(&["3 localisation lines laid out"]),
+            diagnostics_only: false,
+            expect: &[],
+            files: &[Source {
+                path: LOCALISATION,
+                shown: true,
+                text: "\u{feff}l_english:
+# The crisis
+\texample.1.t:0 \"The Example Crisis\"
+   example.1.d:0\"Something has happened.\"
+",
+            }],
+            title: "",
+        }],
+        fix: None,
+        group: "localisation_files",
+        id: "loc_layout",
+        notes: "A line that [Broken localisation line](#loc_line) reports is left as it is, \
+                as are the comments before the header. The version number after a key's colon \
+                is kept, or its absence.",
+        summary: "Indents a localisation file's lines by one space, with one space before each \
+                  value.",
+        title: "Localisation layout",
+        what: "Writes the header of each localisation file without indentation, indents every \
+               line after it, keys and comments alike, by one space, and puts one space between \
+               each `key:0` and its value.",
+        why: "It is the layout of the base game's files. Any other works in the game, but a file \
+              mixing tabs and spaces, or keys run into their values, is harder to read and to \
+              diff.",
     },
 ];
 
@@ -995,6 +3079,19 @@ struct Template {
 const TEMPLATES: &[Template] = &[
     Template {
         fields: &[
+            ("icon", "icon = GFX_modifiers_generic_construction"),
+            ("stability_factor", "stability_factor = 0.05"),
+        ],
+        head: "EXA_reconstruction = {\n",
+        indent: "\t",
+        kind: "dynamic_modifier",
+        localisation: "\u{feff}l_english:\n EXA_reconstruction:0 \"Reconstruction\"\n",
+        owner: "",
+        path: "common/dynamic_modifiers/example.txt",
+        tail: "}\n",
+    },
+    Template {
+        fields: &[
             ("id", "id = EXA_national_plan"),
             ("icon", "icon = GFX_goal_generic_political_pressure"),
             ("x", "x = 5"),
@@ -1008,7 +3105,7 @@ const TEMPLATES: &[Template] = &[
         head: "focus_tree = {\n\tid = EXA_focus_tree\n\n\tfocus = {\n",
         indent: "\t\t",
         kind: "focus",
-        localisation: "l_english:\n EXA_national_plan:0 \"National Plan\"\n",
+        localisation: "\u{feff}l_english:\n EXA_national_plan:0 \"National Plan\"\n",
         owner: "",
         path: "common/national_focus/example.txt",
         tail: "\t}\n}\n",
@@ -1024,7 +3121,7 @@ const TEMPLATES: &[Template] = &[
         head: "focus_tree = {\n",
         indent: "\t",
         kind: "focus_tree",
-        localisation: "l_english:\n EXA_national_plan:0 \"National Plan\"\n",
+        localisation: "\u{feff}l_english:\n EXA_national_plan:0 \"National Plan\"\n",
         owner: "",
         path: "common/national_focus/example.txt",
         tail: "}\n",
@@ -1102,7 +3199,7 @@ const TEMPLATES: &[Template] = &[
         head: "ideas = {\n\tcountry = {\n\t\tEXA_war_economy = {\n",
         indent: "\t\t\t",
         kind: "idea",
-        localisation: "",
+        localisation: "\u{feff}l_english:\n EXA_war_economy:0 \"War Economy\"\n",
         owner: "EXA_war_economy",
         path: "common/ideas/example.txt",
         tail: "\t\t}\n\t}\n}\n",
@@ -1130,7 +3227,7 @@ const TEMPLATES: &[Template] = &[
 ];
 
 /// Localisation for the keys of the event templates.
-const EVENT_LOCALISATION: &str = "l_english:
+const EVENT_LOCALISATION: &str = "\u{feff}l_english:
  example.1.t:0 \"The Example Crisis\"
  example.1.d:0 \"Something has happened.\"
  example.1.a:0 \"Very well.\"
@@ -1167,6 +3264,23 @@ impl Mod {
             std::fs::write(root.join("descriptor.mod"), DESCRIPTOR).unwrap();
         }
         Self { _dir: dir, root }
+    }
+
+    /// The base game's folder, if the example has one: its files are
+    /// written at `../game/...`, beside the mod's folder.
+    fn game(&self) -> Option<PathBuf> {
+        let game = self.root.parent()?.join("game");
+        game.is_dir().then_some(game)
+    }
+
+    /// A `hearty` command with `args` run in the mod's folder, as
+    /// [`hearty`] makes it, with the mod's base game if it has one.
+    fn hearty(&self, args: &[&str], cache: &Path) -> Command {
+        let mut command = hearty(&self.root, args, cache);
+        if let Some(game) = self.game() {
+            command.env("HEARTY_GAME_DIR", game);
+        }
+        command
     }
 
     /// The text of the mod's file at `path`.
@@ -1406,7 +3520,10 @@ fn rules_json() -> Value {
 fn fill(prose: &str, constants: &Value) -> String {
     let mut out = prose.to_owned();
     for (name, value) in constants.as_object().unwrap() {
-        out = out.replace(&format!("{{{{{name}}}}}"), &value.to_string());
+        let value = value
+            .as_str()
+            .map_or_else(|| value.to_string(), str::to_owned);
+        out = out.replace(&format!("{{{{{name}}}}}"), &value);
     }
     assert!(!out.contains("{{"), "unknown constant in {out:?}");
     out
@@ -1428,9 +3545,9 @@ fn run_example(example: &Example, cache: &Path) -> Value {
     let mod_ = Mod::new(files);
     let command = format!("hearty {}", example.args.join(" "));
     let output = if example.diagnostics_only {
-        lint_run(hearty(&mod_.root, example.args, cache)).1
+        lint_run(mod_.hearty(example.args, cache)).1
     } else {
-        run(hearty(&mod_.root, example.args, cache)).output
+        run(mod_.hearty(example.args, cache)).output
     };
     let text = plain(&output);
     for expected in example.expect {
@@ -1458,7 +3575,7 @@ fn run_example(example: &Example, cache: &Path) -> Value {
             .iter()
             .map(|&arg| if arg == "--format" { "--check" } else { arg })
             .collect();
-        let check = run(hearty(&mod_.root, &args, cache));
+        let check = run(mod_.hearty(&args, cache));
         assert!(
             check.success,
             "{command} is not idempotent:\n{}",
@@ -1512,11 +3629,33 @@ fn redundant_example(rule: &Value, kinds: &BTreeMap<String, Value>, cache: &Path
         .iter()
         .find(|template| template.kind == *kind)
         .unwrap_or_else(|| panic!("{id}: add a template for {kind} to TEMPLATES"));
-    let value = rule["value"]
-        .as_str()
-        .map_or_else(|| template.owner.to_owned(), str::to_owned);
-    assert!(!value.is_empty(), "{id}: give the {kind} template an owner");
-    let field = format!("{key} = {value}");
+    // A field of any value takes the template's own (which it must have),
+    // in a block holding the pairs it needs.
+    let any = rule["value_kind"] == "any_when";
+    let when: Vec<&str> = rule["when"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|pair| pair.as_str().unwrap())
+        .collect();
+    let field = if any {
+        let (_, text) = template
+            .fields
+            .iter()
+            .find(|(other, _)| *other == key)
+            .unwrap_or_else(|| panic!("{id}: give the {kind} template a {key}"));
+        (*text).to_owned()
+    } else {
+        let value = rule["value"]
+            .as_str()
+            .map_or_else(|| template.owner.to_owned(), str::to_owned);
+        assert!(!value.is_empty(), "{id}: give the {kind} template an owner");
+        format!("{key} = {value}")
+    };
+    let needed = |other: &str| {
+        when.iter()
+            .any(|pair| pair.split(" = ").next() == Some(other))
+    };
 
     // The field goes before the first field that comes after it in the
     // kind's order (fields not in it come last), replacing any field of the
@@ -1535,7 +3674,11 @@ fn redundant_example(rule: &Value, kinds: &BTreeMap<String, Value>, cache: &Path
     };
     let mut lines: Vec<&str> = Vec::new();
     let mut placed = false;
-    for &(other, text) in template.fields.iter().filter(|(other, _)| *other != key) {
+    for &(other, text) in template
+        .fields
+        .iter()
+        .filter(|(other, _)| *other != key && !needed(other))
+    {
         if !placed && rank(other) > rank(key) {
             lines.push(&field);
             placed = true;
@@ -1544,6 +3687,10 @@ fn redundant_example(rule: &Value, kinds: &BTreeMap<String, Value>, cache: &Path
     }
     if !placed {
         lines.push(&field);
+    }
+    // The pairs it needs go first, out of the field's way.
+    for pair in when.iter().rev() {
+        lines.insert(0, pair);
     }
     let body: String = lines
         .iter()
@@ -1603,6 +3750,9 @@ fn kind_names(rule: &Value, kinds: &BTreeMap<String, Value>) -> String {
 /// as written: `fire_only_once = no`.
 fn redundant_field(rule: &Value) -> String {
     let key = rule["key"].as_str().unwrap();
+    if rule["value_kind"] == "any_when" {
+        return key.to_owned();
+    }
     rule["value"].as_str().map_or_else(
         || format!("{key} = <block name>"),
         |value| format!("{key} = {value}"),
@@ -1633,6 +3783,15 @@ fn redundant_fields_rule(rules: &[Value], kinds: &BTreeMap<String, Value>, cache
             let mut where_ = kind_names(rule, kinds);
             if rule["value_kind"] == "own_name" {
                 where_.push_str(" (with no `name` field)");
+            }
+            let when: Vec<String> = rule["when"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .map(|pair| format!("`{}`", pair.as_str().unwrap()))
+                .collect();
+            if !when.is_empty() {
+                where_.push_str(&format!(" (with {})", when.join(" and ")));
             }
             json!({
                 "applies_to": rule["kinds"],
@@ -2078,9 +4237,10 @@ fn readme_usage_is_up_to_date() {
     );
 }
 
-/// Every lint diagnostic (a struct deriving miette's `Diagnostic`) and every
-/// kind of formatting change (a variant of `Change` in `src/report.rs`) in
-/// `src/` is described by a rule of the site.
+/// Every lint diagnostic (a struct deriving miette's `Diagnostic`), every
+/// script lint (a variant of `Lint` in `src/lint.rs`) and every kind of
+/// formatting change (a variant of `Change` in `src/report.rs`) in `src/` is
+/// described by a rule of the site.
 #[test]
 fn every_lint_and_change_is_documented() {
     // Redundant fields are the rules the code describes; their fix is
@@ -2109,6 +4269,21 @@ fn every_lint_and_change_is_documented() {
             }
         }
     }
+    // The script lints, each a variant of `Lint` in `src/lint.rs`.
+    let lints = std::fs::read_to_string("src/lint.rs").unwrap();
+    let body = lints
+        .split("pub enum Lint {")
+        .nth(1)
+        .unwrap()
+        .split('}')
+        .next()
+        .unwrap();
+    found.extend(
+        body.lines()
+            .map(str::trim)
+            .filter(|line| !line.starts_with("//") && line.ends_with(','))
+            .map(|line| line.trim_end_matches(',').to_owned()),
+    );
     let report = std::fs::read_to_string("src/report.rs").unwrap();
     let body = report
         .split("pub enum Change {")
@@ -2121,9 +4296,15 @@ fn every_lint_and_change_is_documented() {
         body.lines()
             .map(str::trim)
             .filter(|line| !line.starts_with("//") && line.ends_with(','))
+            // A lint's fixes are its rule's.
+            .filter(|line| !line.starts_with("Fixed("))
             .map(|line| line.trim_end_matches(',').to_owned()),
     );
-    assert!(found.contains("MissingLocalisation") && found.contains("SpacingFixed"));
+    assert!(
+        found.contains("MissingLocalisation")
+            && found.contains("SpacingFixed")
+            && found.contains("BareWord")
+    );
     let undocumented: Vec<&String> = found
         .iter()
         .filter(|name| !documented.contains(name.as_str()))

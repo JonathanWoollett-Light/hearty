@@ -1062,7 +1062,10 @@ mod tests {
                         FileKind::Characters
                         | FileKind::DecisionCategories
                         | FileKind::Decisions
+                        | FileKind::DynamicModifiers
                         | FileKind::Ideas
+                        | FileKind::Localisation
+                        | FileKind::MilitaryIndustrialOrganizations
                         | FileKind::Other
                         | FileKind::Technologies => return None,
                     };
