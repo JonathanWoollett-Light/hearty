@@ -6,7 +6,7 @@
 
 A formatter and linter for HOI4 mods.
 
-<picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/JonathanWoollett-Light/hearty/HEAD/docs/charts/dark/hero.png"><img alt="hearty found 871,509 problems in five large Workshop mods, checking them all in 1.7 s and fixing them in 6.9 s" src="https://raw.githubusercontent.com/JonathanWoollett-Light/hearty/HEAD/docs/charts/light/hero.png"></picture>
+<picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/JonathanWoollett-Light/hearty/HEAD/docs/charts/dark/hero.png"><img alt="hearty found 2,119,862 problems in five large Workshop mods, checking them all in 2.7 s and fixing them in 13 s" src="https://raw.githubusercontent.com/JonathanWoollett-Light/hearty/HEAD/docs/charts/light/hero.png"></picture>
 
 ## Installation
 
