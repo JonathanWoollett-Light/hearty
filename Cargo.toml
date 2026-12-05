@@ -11,8 +11,11 @@ repository = "https://github.com/JonathanWoollett-Light/hearty"
 keywords = ["hoi4", "localisation", "mod"]
 categories = ["command-line-utilities"]
 # Read on GitHub, not needed to build or test: the docs (the README's charts,
-# the rules site, the development guide) and the chart script.
-exclude = ["docs/", "scripts/"]
+# the rules site, the development guide) and the chart script. Also the CI
+# files: release-plz releases when the published files change, so a Dependabot
+# bump of an action or the toolchain shouldn't make a release, and
+# rust-toolchain.toml would make `cargo install hearty` fetch that Rust.
+exclude = ["docs/", "scripts/", ".github/", "rust-toolchain.toml"]
 
 [dependencies]
 walkdir = "2.5.0"

@@ -1,0 +1,10 @@
+# The Rust that CI, the release workflow and local builds in this folder use.
+# src/main.rs turns on clippy::restriction, and each Rust release can add lints
+# to it, so a new Rust arrives as its own Dependabot pull request
+# (dependabot.yml) rather than failing every other pull request's clippy.
+# `cargo install hearty` doesn't read this file (Cargo.toml excludes it from
+# the package); the oldest Rust that builds hearty is rust-version in Cargo.toml.
+[toolchain]
+channel = "1.100.1"
+components = ["rustfmt", "clippy"]
+profile = "minimal"

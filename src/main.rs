@@ -3,7 +3,7 @@
 #![warn(clippy::restriction)]
 #![allow(
     unknown_lints,
-    reason = "The list below names lints of the latest clippy, which CI runs; an older one lacks some."
+    reason = "The list below names lints of the clippy in rust-toolchain.toml, which CI runs; an older one lacks some."
 )]
 #![allow(
     clippy::single_call_fn,
@@ -34,6 +34,7 @@
     clippy::doc_markdown,                    // displaydoc format strings use {field} syntax, not code
     clippy::too_many_lines,                  // line counts are a noisy proxy for complexity
     clippy::inline_modules,                  // each file's unit tests are in an inline `mod tests`
+    clippy::rest_pattern_accessible_field,   // conflicts with unneeded_field_pattern
     reason = "Mitigates excessive and sometimes conflicting warnings from `clippy::restriction`."
 )]
 

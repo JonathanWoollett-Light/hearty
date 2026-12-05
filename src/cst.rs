@@ -1970,7 +1970,7 @@ mod tests {
     fn quoted_scalars() {
         let src = "a = \"x # not a comment\" b = \"esc \\\" quote\" c = \"multi\nline\"\n\"key\" = \"\" d = \"é\"";
         let doc = parse_ok(src);
-        assert!(doc.root.comments.is_empty());
+        assert_eq!(doc.root.comments, []);
         let values: Vec<(&str, &str, &str)> = doc
             .root
             .entries
@@ -2188,7 +2188,7 @@ mod tests {
         );
         let nested = "a = { b = { c = d # deep\n } }";
         let doc = parse_ok(nested);
-        assert!(doc.root.comments.is_empty());
+        assert_eq!(doc.root.comments, []);
         assert!(doc.root.has_comments_recursive());
         // `#` directly after a scalar ends it.
         assert_eq!(dump(&parse_ok("a = b#c\nd = e")), "a=b d=e");

@@ -6,7 +6,8 @@ updates:
       interval: weekly
     # Only propose a release once it's a week old: a broken or compromised
     # release is usually yanked within days, and these are merged
-    # automatically (dependabot-auto-merge.yml).
+    # automatically (dependabot-auto-merge.yml), after which release-plz.yml
+    # releases them.
     cooldown:
       default-days: 7
     commit-message:
@@ -15,6 +16,18 @@ updates:
       dependencies:
         patterns:
           - "*"
+
+  # The Rust in rust-toolchain.toml. A new Rust can bring new clippy lints,
+  # which src/main.rs denies in CI: then this pull request fails and waits for
+  # a fix, while the other Dependabot pull requests keep merging.
+  - package-ecosystem: rust-toolchain
+    directory: /
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+    commit-message:
+      prefix: "chore"
 
   # Actions are pinned to commit SHAs; Dependabot updates the SHA and the
   # version in the comment after it. It skips docker:// images, so the

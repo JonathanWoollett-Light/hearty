@@ -40,11 +40,10 @@ jobs:
           ref: ${{ github.event.pull_request.head.sha }}
           persist-credentials: false
 
-      # `install` also updates the runner's stable to the newest release.
-      - name: Install Rust (stable)
-        run: |
-          rustup toolchain install stable --profile minimal --component rustfmt,clippy --no-self-update
-          rustup default stable
+      # The toolchain, components and profile in rust-toolchain.toml: a new Rust
+      # comes as a Dependabot pull request that changes that file.
+      - name: Install Rust
+        run: rustup toolchain install --no-self-update
 
       - name: cargo fmt --check
         run: cargo fmt --check
@@ -72,22 +71,26 @@ jobs:
         with:
           persist-credentials: false
 
+      # With the runner's stable, rather than install rust-toolchain.toml's.
       - name: Read rust-version from Cargo.toml
         id: msrv
         run: echo "version=$(cargo metadata --no-deps --format-version 1 | jq --raw-output '.packages[0].rust_version')" >> "$GITHUB_OUTPUT"
+        env:
+          RUSTUP_TOOLCHAIN: stable
 
       - name: Install Rust ${{ steps.msrv.outputs.version }}
-        run: |
-          rustup toolchain install "$MSRV" --profile minimal --no-self-update
-          rustup default "$MSRV"
+        run: rustup toolchain install "$MSRV" --profile minimal --no-self-update
         env:
           MSRV: ${{ steps.msrv.outputs.version }}
 
       # The binary only, which is what `cargo install hearty` builds. The tests
       # may need a newer Rust: those in src/cst.rs use str::floor_char_boundary
-      # (1.91).
+      # (1.91). RUSTUP_TOOLCHAIN, unlike `rustup default`, overrides
+      # rust-toolchain.toml.
       - name: cargo build
         run: cargo build --locked
+        env:
+          RUSTUP_TOOLCHAIN: ${{ steps.msrv.outputs.version }}
 
   dependencies:
     name: Dependencies (cargo-deny, cargo-machete)

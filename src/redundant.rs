@@ -771,7 +771,7 @@ mod tests {
             ["cancel_if_invalid = yes", "continue_if_invalid = no"]
         );
         let src = focus("\t\tid = f\n\t\tcancel_if_invalid = no\n");
-        assert!(texts(&src, FileKind::NationalFocus).is_empty());
+        assert_eq!(texts(&src, FileKind::NationalFocus), Vec::<String>::new());
     }
 
     #[test]
@@ -827,7 +827,7 @@ mod tests {
             );
         }
         let src = focus("\t\tid = f\n\t\tai_will_do = { factor = 1e0 }\n");
-        assert!(texts(&src, FileKind::NationalFocus).is_empty());
+        assert_eq!(texts(&src, FileKind::NationalFocus), Vec::<String>::new());
         // Plain decimals compare by exact value: leading and trailing zeros
         // and the sign of zero do not matter, but every digit does (`f64`
         // would round the last one away).
@@ -941,10 +941,10 @@ mod tests {
             assert!(texts(&src, FileKind::Decisions).is_empty(), "{entry}");
         }
         let src = decision("\t\tavailable { }\n");
-        assert!(texts(&src, FileKind::Decisions).is_empty());
+        assert_eq!(texts(&src, FileKind::Decisions), Vec::<String>::new());
         // Keys are case-sensitive.
         let src = decision("\t\tFire_only_once = no\n");
-        assert!(texts(&src, FileKind::Decisions).is_empty());
+        assert_eq!(texts(&src, FileKind::Decisions), Vec::<String>::new());
     }
 
     #[test]
@@ -978,17 +978,17 @@ mod tests {
     fn only_listed_block_kinds_are_checked() {
         // Not a decision rule for focuses.
         let src = focus("\t\tid = f\n\t\tfire_only_once = no\n");
-        assert!(texts(&src, FileKind::NationalFocus).is_empty());
+        assert_eq!(texts(&src, FileKind::NationalFocus), Vec::<String>::new());
         // A category is not a decision.
         let src = "cat = {\n\tfire_only_once = no\n}\n";
-        assert!(texts(src, FileKind::Decisions).is_empty());
+        assert_eq!(texts(src, FileKind::Decisions), Vec::<String>::new());
         // Nor is a block nested inside a decision.
         let src = decision("\t\tcomplete_effect = {\n\t\t\tfire_only_once = no\n\t\t}\n");
-        assert!(texts(&src, FileKind::Decisions).is_empty());
+        assert_eq!(texts(&src, FileKind::Decisions), Vec::<String>::new());
         // The file kind decides.
         let src = decision("\t\tfire_only_once = no\n");
-        assert!(texts(&src, FileKind::Other).is_empty());
-        assert!(texts(&src, FileKind::Events).is_empty());
+        assert_eq!(texts(&src, FileKind::Other), Vec::<String>::new());
+        assert_eq!(texts(&src, FileKind::Events), Vec::<String>::new());
     }
 
     #[test]
@@ -1008,7 +1008,7 @@ mod tests {
         );
         // An empty option is kept whatever else is in the event.
         let src = "country_event = {\n\tid = e.1\n\toption = { }\n}\n";
-        assert!(texts(src, FileKind::Events).is_empty());
+        assert_eq!(texts(src, FileKind::Events), Vec::<String>::new());
     }
 
     #[test]

@@ -1,12 +1,12 @@
 # Developing hearty
 
-What the formatter and the lints do is on the [rules site](https://jonathanwoollett-light.github.io/hearty/). This page covers working on hearty itself: [testing](#testing), [profiling](#profiling), [benchmarking](#benchmarking) and the [roadmap](#roadmap).
+What the formatter and the lints do is on the [rules site](https://jonathanwoollett-light.github.io/hearty/). This page covers working on hearty itself: [testing](#testing), [releasing](#releasing), [profiling](#profiling), [benchmarking](#benchmarking) and the [roadmap](#roadmap).
 
 ## Testing
 
 `.github/workflows/ci.yml` runs these jobs on every pull request and every push to master. Each runs locally too:
 
-- **CI:** `cargo fmt --check`, `cargo check --all-targets`, `cargo clippy --all-targets -- --deny warnings`, `RUSTDOCFLAGS='--deny warnings' cargo doc --no-deps --document-private-items` and `cargo test`. `src/main.rs` forbids `unsafe` code and turns on `clippy::pedantic` and `clippy::restriction`, less an allow-list, for the binary and its unit tests (not `tests/` or `benches/`). CI uses the latest stable Rust, and each release can add restriction lints, so `rustup update` before linting.
+- **CI:** `cargo fmt --check`, `cargo check --all-targets`, `cargo clippy --all-targets -- --deny warnings`, `RUSTDOCFLAGS='--deny warnings' cargo doc --no-deps --document-private-items` and `cargo test`. `src/main.rs` forbids `unsafe` code and turns on `clippy::pedantic` and `clippy::restriction`, less an allow-list, for the binary and its unit tests (not `tests/` or `benches/`). CI uses the Rust in `rust-toolchain.toml`, which rustup also uses in this folder. Each Rust release can add restriction lints, so a new one arrives as its own Dependabot pull request, where they're fixed or added to the allow-list.
 - **MSRV build:** the binary builds with the `rust-version` in `Cargo.toml`: `cargo +1.88 build --locked`. The tests may need a newer Rust (1.91).
 - **Dependencies:** `cargo deny check` checks for known vulnerabilities, licences, duplicate or wildcard versions and where crates come from, as set in `deny.toml`, and `cargo machete` for unused dependencies. `audit.yml` also checks for new advisories every week.
 - **Workflows:** `actionlint` and `zizmor .` check the workflows and `dependabot.yml`. Actions are pinned to commit SHAs, which Dependabot updates. The exception is actionlint's own Docker image in `ci.yml`, pinned by digest: update it by hand with a newer tag's digest from Docker Hub.
@@ -50,6 +50,17 @@ With [cargo-llvm-cov](https://github.com/taiki-e/cargo-llvm-cov) (`cargo install
 ```bash
 cargo llvm-cov --open
 ```
+
+## Releasing
+
+Releases are automatic. Each push to master runs `.github/workflows/release-plz.yml`. If a file of the published crate has changed since the last release (`exclude` in `Cargo.toml` leaves out `docs/`, `scripts/`, `.github/` and `rust-toolchain.toml`), release-plz opens or updates a release pull request, which bumps the version and adds the new commits to `CHANGELOG.md`, and turns on its auto-merge. When the pull request's checks pass, GitHub merges it, and the workflow publishes the release to crates.io, tags it and attaches the Linux and Windows binaries to a GitHub release. To hold a release back, turn off auto-merge on its pull request.
+
+Every week Dependabot opens pull requests for the dependencies, the actions and the Rust in `rust-toolchain.toml`, for releases at least a week old. `dependabot-auto-merge.yml` turns on their auto-merge, so an update that passes the checks merges, and is then released as above. An update that fails waits for a fix, usually a new Rust whose clippy brings new lints.
+
+GitHub starts no workflows for pushes and merges made with `GITHUB_TOKEN`, so the workflows push and merge these pull requests with a GitHub App's token instead. The repository needs, once:
+
+- A GitHub App owned by the repository's owner, with no webhook and with read and write access to **Contents**, **Pull requests** and **Workflows**, installed on this repository only.
+- The App's client ID and a private key, as the secrets `BOT_CLIENT_ID` and `BOT_PRIVATE_KEY`, under both **Settings → Secrets and variables → Actions** and **→ Dependabot**. A run that Dependabot starts can only read Dependabot secrets.
 
 ## Profiling
 

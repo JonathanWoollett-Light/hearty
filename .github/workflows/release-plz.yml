@@ -1,5 +1,18 @@
 name: release-plz
 
+# On every push to master: publishes a release if the push merged the release
+# pull request, then opens or updates the release pull request (version bump
+# and CHANGELOG.md) and turns on its auto-merge, so GitHub merges it once the
+# checks the master ruleset requires pass, and the push that makes runs this
+# again to publish it. Nothing is opened when no published file changed: see
+# exclude in Cargo.toml.
+#
+# The release pull request is pushed and merged with the repository's GitHub
+# App token (secrets BOT_CLIENT_ID and BOT_PRIVATE_KEY), not GITHUB_TOKEN:
+# GitHub starts no workflows for what GITHUB_TOKEN does, so with it the pull
+# request would get no checks and could never merge, and its merge wouldn't run
+# this workflow to publish.
+
 on:
   push:
     branches:
@@ -22,10 +35,10 @@ jobs:
     concurrency:
       group: release-plz-${{ github.ref }}
       cancel-in-progress: false
+    # The release pull request is handled with the GitHub App token.
     permissions:
-      contents: write # create the release tag and GitHub release; push the release PR's branch
+      contents: write # create the release tag and GitHub release
       id-token: write # crates.io trusted publishing (OIDC)
-      pull-requests: write # open and update the release PR
     outputs:
       releases_created: ${{ steps.release.outputs.releases_created }}
       releases: ${{ steps.release.outputs.releases }}
@@ -36,11 +49,9 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
 
-      # `install` also updates the runner's stable to the newest release.
-      - name: Install Rust (stable)
-        run: |
-          rustup toolchain install stable --profile minimal --component rustfmt,clippy --no-self-update
-          rustup default stable
+      # The toolchain, components and profile in rust-toolchain.toml.
+      - name: Install Rust
+        run: rustup toolchain install --no-self-update
 
       - name: cargo check
         run: cargo check
@@ -66,14 +77,34 @@ jobs:
           # No CARGO_REGISTRY_TOKEN needed — crates.io trusted publishing
           # exchanges the OIDC token (id-token: write above) automatically.
 
+      - name: Get a GitHub App token
+        id: app-token
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          client-id: ${{ secrets.BOT_CLIENT_ID }}
+          private-key: ${{ secrets.BOT_PRIVATE_KEY }}
+          permission-contents: write
+          permission-pull-requests: write
+
       # Runs second: opens or updates a release PR with changelog and
       # version bump whenever new commits land on master.
       - name: release-plz release-pr
+        id: release-pr
         uses: release-plz/action@b8d6b54b02889ff2ae2bb82e8b57c3a8fc1683a5 # v0.5.139
         with:
           command: release-pr
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_TOKEN: ${{ steps.app-token.outputs.token }}
+
+      # Rebase: the only merge method the master ruleset allows. To hold a
+      # release back, turn auto-merge off on the pull request; the next push to
+      # master turns it on again.
+      - name: Enable auto-merge on the release PR
+        if: steps.release-pr.outputs.prs_created == 'true'
+        run: gh pr merge --auto --rebase "$PR_URL"
+        env:
+          PR_URL: ${{ fromJson(steps.release-pr.outputs.pr).html_url }}
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
 
   build-binaries:
     name: Build ${{ matrix.target }}
@@ -101,11 +132,10 @@ jobs:
           ref: ${{ env.RELEASE_TAG }}
           persist-credentials: false
 
-      - name: Install Rust (stable)
+      # The toolchain in rust-toolchain.toml, with the target to build for.
+      - name: Install Rust
         shell: bash
-        run: |
-          rustup toolchain install stable --profile minimal --target "$TARGET" --no-self-update
-          rustup default stable
+        run: rustup toolchain install --target "$TARGET" --no-self-update
 
       - name: Build
         shell: bash
