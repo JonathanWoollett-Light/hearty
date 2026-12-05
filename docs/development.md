@@ -24,11 +24,13 @@ The tools install with `cargo install --locked cargo-deny cargo-machete zizmor`,
 
 The [rules site](https://jonathanwoollett-light.github.io/hearty/) is the plain HTML, CSS and JavaScript in `docs/` (`index.html`, `style.css`, `app.js`), which show the data in `docs/rules.js`. That data is generated, never edited by hand: `tests/docs.rs` builds it from the hidden `hearty --rules-json` (the redundant-field rules, the block kinds and their field orders, the options and the environment variables, read from the code), the prose it holds about the other rules, and examples it runs hearty on. Its test `rules_site_is_up_to_date` fails when the committed `docs/rules.js` differs from what it builds, or when a link on the site, or from this page or the README into it, leads nowhere; `every_lint_and_change_is_documented` fails when a lint diagnostic or a kind of formatting change in `src/` has no rule describing it.
 
-After changing a rule, an option, `--help`, or anything hearty prints or writes for an example, regenerate the data and commit it:
+The README's usage section is generated too: `readme_usage_is_up_to_date` fails when it isn't what `hearty --help` prints. After changing a rule, an option, `--help`, or anything hearty prints or writes for an example, regenerate both and commit them:
 
 ```bash
 HEARTY_BLESS=1 cargo test --test docs
 ```
+
+A dependency update can change what hearty prints too, so for Dependabot's pull requests `.github/workflows/dependabot-regenerate.yml` does this and pushes the result.
 
 `.github/workflows/pages.yml` publishes `docs/` when a push to master changes it. It needs **Settings → Pages → Build and deployment → Source** set to "GitHub Actions", once.
 
@@ -53,7 +55,7 @@ cargo llvm-cov --open
 
 ## Releasing
 
-Releases are automatic. Each push to master runs `.github/workflows/release-plz.yml`. If a file of the published crate has changed since the last release (`exclude` in `Cargo.toml` leaves out `docs/`, `scripts/`, `.github/` and `rust-toolchain.toml`), release-plz opens or updates a release pull request, which bumps the version and adds the new commits to `CHANGELOG.md`, and turns on its auto-merge. When the pull request's checks pass, GitHub merges it, and the workflow publishes the release to crates.io, tags it and attaches the Linux and Windows binaries to a GitHub release. To hold a release back, turn off auto-merge on its pull request.
+Releases are automatic. Each push to master runs `.github/workflows/release-plz.yml`. If a file of the published crate has changed since the last release (`exclude` in `Cargo.toml` leaves out `docs/`, `scripts/`, `.github/` and `rust-toolchain.toml`) in a commit that isn't `docs`, `ci`, `test` or `style` (`release_commits` in `release-plz.toml`), release-plz opens or updates a release pull request, which bumps the version and adds the new commits to `CHANGELOG.md`, and turns on its auto-merge. When the pull request's checks pass, GitHub merges it, and the workflow publishes the release to crates.io, tags it and attaches the Linux and Windows binaries to a GitHub release. To hold a release back, turn off auto-merge on its pull request.
 
 Every week Dependabot opens pull requests for the dependencies, the actions and the Rust in `rust-toolchain.toml`, for releases at least a week old. `dependabot-auto-merge.yml` turns on their auto-merge, so an update that passes the checks merges, and is then released as above. An update that fails waits for a fix, usually a new Rust whose clippy brings new lints.
 
@@ -61,6 +63,8 @@ GitHub starts no workflows for pushes and merges made with `GITHUB_TOKEN`, so th
 
 - A GitHub App owned by the repository's owner, with no webhook and with read and write access to **Contents**, **Pull requests** and **Workflows**, installed on this repository only.
 - The App's client ID and a private key, as the secrets `BOT_CLIENT_ID` and `BOT_PRIVATE_KEY`, under both **Settings → Secrets and variables → Actions** and **→ Dependabot**. A run that Dependabot starts can only read Dependabot secrets.
+
+The README's charts are the one thing redrawn by hand, as their benchmark needs the Workshop mods and the game (see [Steam Workshop mods](#steam-workshop-mods)). After a release, redraw them as in [Charts](#charts) and commit them as `docs:`, which makes no release of its own. The images show at once, on GitHub and crates.io, since the README links to them on GitHub; the figures in the README's alt text go out with the next release.
 
 ## Profiling
 
@@ -153,11 +157,10 @@ hearty uses the [mimalloc](https://github.com/microsoft/mimalloc) allocator, whi
 
 `python scripts/plot_benchmarks.py` (needs `pip install matplotlib`) draws 1920x1080 charts of the results in `target/tmp/workshop-mods/charts/`: `hero`, `problems` and `speed` (the README's and the two below), and `execution_time`, `formatting_changes` and `time_breakdown` in more detail. Options: another `results.json`, `--out DIR`, `--theme dark|light`, `--format png|svg|pdf`, and `--only CHART ...`.
 
-The README's charts live in `docs/charts`, one per theme. To redraw them after a benchmark run:
+The README's charts live in `docs/charts`, one per theme. `--docs` redraws them, with the two below, and the figures in the README's alt text for the hero chart. To benchmark and redraw them:
 
 ```bash
-python scripts/plot_benchmarks.py --out docs/charts/dark --only hero problems speed
-python scripts/plot_benchmarks.py --out docs/charts/light --theme light --only hero problems speed
+cargo bench --bench workshop_mods && python scripts/plot_benchmarks.py --docs
 ```
 
 <p><picture><source media="(prefers-color-scheme: dark)" srcset="charts/dark/problems.png"><img alt="What hearty finds in each mod" src="charts/light/problems.png" width="49%"></picture> <picture><source media="(prefers-color-scheme: dark)" srcset="charts/dark/speed.png"><img alt="How long hearty takes on each mod" src="charts/light/speed.png" width="49%"></picture></p>

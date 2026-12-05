@@ -55,7 +55,7 @@ Can be used in a GitHub action with
 ## Usage
 
 ```text
-Usage: hearty.exe [OPTIONS] [PATH]
+Usage: hearty [OPTIONS] [PATH]
 
 Arguments:
   [PATH]  Path to the mod directory. Defaults to the current directory [default: .]

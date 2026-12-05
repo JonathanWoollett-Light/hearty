@@ -4,8 +4,9 @@ name: release-plz
 # pull request, then opens or updates the release pull request (version bump
 # and CHANGELOG.md) and turns on its auto-merge, so GitHub merges it once the
 # checks the master ruleset requires pass, and the push that makes runs this
-# again to publish it. Nothing is opened when no published file changed: see
-# exclude in Cargo.toml.
+# again to publish it. Nothing is opened when no published file changed (see
+# exclude in Cargo.toml), or only in docs, ci, test or style commits (see
+# release_commits in release-plz.toml).
 #
 # The release pull request is pushed and merged with the repository's GitHub
 # App token (secrets BOT_CLIENT_ID and BOT_PRIVATE_KEY), not GITHUB_TOKEN:

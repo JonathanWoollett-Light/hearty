@@ -1,2 +1,9 @@
 [workspace]
 publish = true
+# Release only for a commit that can change what users get: not docs, ci,
+# test or style, which release-plz would otherwise release when they touch a
+# published file such as README.md. Redrawing the README's charts after a
+# release (docs/development.md) would then make another release. Their
+# changes still go out, and into the changelog, with the next release.
+# Dependabot's commits and release-plz's own for a new Cargo.lock are chore.
+release_commits = "^(feat|fix|perf|refactor|revert|build|chore)[(!:]"

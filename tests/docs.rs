@@ -1,13 +1,17 @@
-//! Builds the data of the rules site in `docs/` (`docs/rules.js`) and checks
-//! that the committed copy is up to date, as clippy's `update_lints` does for
-//! its lint list. After changing a rule, an option, or what hearty does to
-//! one of the examples here, regenerate it with
+//! Builds the data of the rules site in `docs/` (`docs/rules.js`) and the
+//! README's usage section (`hearty --help`), and checks that the committed
+//! copies are up to date, as clippy's `update_lints` does for its lint list.
+//! After changing a rule, an option, or what hearty does to one of the
+//! examples here, regenerate them with
 //!
 //! ```text
 //! HEARTY_BLESS=1 cargo test --test docs
 //! ```
 //!
-//! and commit `docs/rules.js`. Nothing in it is copied by hand:
+//! and commit `docs/rules.js` and `README.md`. CI does this for Dependabot's
+//! pull requests (`.github/workflows/dependabot-regenerate.yml`), since a new
+//! dependency can change what hearty prints. Nothing in them is copied by
+//! hand:
 //! - the redundant fields (one rule on the site, listing them all), the
 //!   block kinds with their field orders, the options and the environment
 //!   variables come from hearty itself (`hearty --rules-json`, see
@@ -90,6 +94,13 @@ const PREFERRED_KINDS: &[&str] = &[
 
 /// The script making the rest of the page's anchors and links.
 const SCRIPT_FILE: &str = "docs/app.js";
+
+/// The README, whose usage section is `hearty --help`.
+const README_FILE: &str = "README.md";
+
+/// What comes before the README's usage: the rest of its code block is
+/// `hearty --help`.
+const README_USAGE: &str = "## Usage\n\n```text\n";
 
 /// The redundant field whose example the site shows.
 const SHOWN_REDUNDANT_FIELD: &str = "redundant_fire_only_once_no";
@@ -2022,6 +2033,48 @@ fn rules_site_is_up_to_date() {
         line + 1,
         committed.lines().nth(line).unwrap_or_default(),
         expected.lines().nth(line).unwrap_or_default(),
+    );
+}
+
+/// The README's usage section is what `hearty --help` prints. With
+/// [`BLESS_VAR`] set to `1`, writes it instead, keeping the README's line
+/// endings.
+#[test]
+fn readme_usage_is_up_to_date() {
+    let mut command = Command::new(BINARY);
+    command
+        .arg("--help")
+        .env("NO_COLOR", "1")
+        .env_remove("CLICOLOR_FORCE");
+    let help = run(command);
+    assert!(help.success);
+    let expected = plain(&help.output);
+
+    let original = std::fs::read_to_string(README_FILE).unwrap();
+    let readme = original.replace("\r\n", "\n");
+    let start = readme
+        .find(README_USAGE)
+        .unwrap_or_else(|| panic!("{README_FILE} has no {README_USAGE:?}"))
+        + README_USAGE.len();
+    let end = start
+        + readme[start..]
+            .find("```")
+            .unwrap_or_else(|| panic!("{README_FILE}'s usage block isn't closed"));
+    if readme[start..end] == expected {
+        return;
+    }
+    if std::env::var(BLESS_VAR).is_ok_and(|value| value == "1") {
+        let mut blessed = format!("{}{expected}{}", &readme[..start], &readme[end..]);
+        if original.contains("\r\n") {
+            blessed = blessed.replace('\n', "\r\n");
+        }
+        std::fs::write(README_FILE, blessed).unwrap();
+        return;
+    }
+    panic!(
+        "{README_FILE}'s usage is not `hearty --help`: regenerate it with \
+         `{BLESS_VAR}=1 cargo test --test docs`\n  committed:\n{}\n  generated:\n{expected}",
+        &readme[start..end],
     );
 }
 

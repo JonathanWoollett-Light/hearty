@@ -4,9 +4,13 @@
 Run the benchmark first (`cargo bench --bench workshop_mods`), then:
 
     python scripts/plot_benchmarks.py [RESULTS_JSON] [--out DIR] [--theme dark|light] [--format png|svg|pdf] [--only CHART ...]
+    python scripts/plot_benchmarks.py [RESULTS_JSON] --docs
 
 RESULTS_JSON defaults to `target/tmp/workshop-mods/results.json` and the
-charts go to a `charts` directory next to it. Three headline charts:
+charts go to a `charts` directory next to it. `--docs` instead redraws the
+README's and docs/development.md's charts (hero, problems and speed, in both
+themes, in docs/charts) and the figures in the README's alt text for the
+hero chart. Three headline charts:
 
 - hero.<ext>                a poster: problems found, time to check and fix
 - problems.<ext>            what hearty finds in each mod
@@ -25,8 +29,10 @@ from __future__ import annotations
 
 import argparse
 import datetime
+import html
 import json
 import math
+import re
 import sys
 from dataclasses import dataclass
 from pathlib import Path
@@ -43,6 +49,14 @@ except ImportError:  # pragma: no cover - depends on the environment
 
 REPO = Path(__file__).resolve().parent.parent
 DEFAULT_RESULTS = REPO / "target" / "tmp" / "workshop-mods" / "results.json"
+
+# What `--docs` redraws: these charts, in every theme, in docs/charts/<theme>,
+# and the alt text of the hero chart in the README.
+DOCS_CHARTS = ("hero", "problems", "speed")
+DOCS_DIR = REPO / "docs" / "charts"
+README = REPO / "README.md"
+# The README's hero image: its alt text, then the rest of its tag.
+README_HERO = re.compile(r'(<img alt=")[^"]*(" src="[^"]*/docs/charts/light/hero\.png")')
 
 # Every chart is 16:9, 1920x1080 pixels at the default DPI.
 SIZE = (12.8, 7.2)
@@ -156,6 +170,15 @@ def lines_removed(mod: dict) -> int:
     """Lines `--format` would remove, net of the ones it adds."""
     problems = mod["problems"]
     return problems["format_deletions"] - problems["format_insertions"]
+
+
+def headline(mods: list[dict]) -> tuple[int, float, float]:
+    """The hero chart's figures: the problems found in all the mods, and the
+    seconds `--check --lint` and `--fix --format` take over all of them."""
+    total = sum(problems_found(mod) for mod in mods)
+    check = sum(median(mod, "check-lint") or 0 for mod in mods)
+    fix = sum(median(mod, "fix-format") or 0 for mod in mods)
+    return total, check, fix
 
 
 # --- Formatting -------------------------------------------------------------------
@@ -330,9 +353,7 @@ def plot_hero(results: dict, mods: list[dict], theme: Theme, out: Path, fmt: str
     mark, and it is shown at under half its width there, so its text is
     large and there is little of it."""
     fig = new_figure()
-    total = sum(problems_found(mod) for mod in mods)
-    check = sum(median(mod, "check-lint") or 0 for mod in mods)
-    fix = sum(median(mod, "fix-format") or 0 for mod in mods)
+    total, check, fix = headline(mods)
     removed = sum(lines_removed(mod) for mod in mods)
     files = sum(mod["inputs"]["script_files"] for mod in mods)
 
@@ -672,6 +693,34 @@ def print_summary(results: dict) -> None:
         print(f"skipped {skipped['name']}: {skipped['reason']}")
 
 
+def readme_alt(mods: list[dict]) -> str:
+    """The README's alt text for the hero chart: its headline figures."""
+    total, check, fix = headline(mods)
+    words = ["no", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten"]
+    count = words[len(mods)] if len(mods) < len(words) else str(len(mods))
+    noun = "mod" if len(mods) == 1 else "mods"
+    return (
+        f"hearty found {number(total)} problems in {count} large Workshop {noun}, "
+        f"checking them all in {seconds(check)} and fixing them in {seconds(fix)}"
+    )
+
+
+def update_readme(mods: list[dict]) -> bool:
+    """Writes the hero chart's alt text into the README, returning whether it
+    changed. Its line endings are kept."""
+    with README.open(encoding="utf-8", newline="") as file:
+        text = file.read()
+    if not README_HERO.search(text):
+        sys.exit(f"{README} has no <img> of docs/charts/light/hero.png whose alt text to update")
+    alt = html.escape(readme_alt(mods), quote=True)
+    updated = README_HERO.sub(lambda match: f"{match[1]}{alt}{match[2]}", text, count=1)
+    if updated == text:
+        return False
+    with README.open("w", encoding="utf-8", newline="") as file:
+        file.write(updated)
+    return True
+
+
 # Every chart, by the name `--only` takes (its file name).
 CHARTS = {
     "hero": plot_hero,
@@ -687,10 +736,17 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("results", nargs="?", type=Path, default=DEFAULT_RESULTS, help="the benchmark's results.json")
     parser.add_argument("--out", type=Path, help="where to write the charts (default: charts/ next to results.json)")
-    parser.add_argument("--theme", default="dark", choices=sorted(THEMES), help="colour scheme (default: dark)")
-    parser.add_argument("--format", default="png", choices=["png", "svg", "pdf"], help="image format (default: png)")
+    parser.add_argument("--theme", choices=sorted(THEMES), help="colour scheme (default: dark)")
+    parser.add_argument("--format", choices=["png", "svg", "pdf"], help="image format (default: png)")
     parser.add_argument("--only", nargs="+", choices=sorted(CHARTS), metavar="CHART", help=f"draw only these charts ({', '.join(CHARTS)})")
+    parser.add_argument(
+        "--docs",
+        action="store_true",
+        help=f"redraw the charts in docs/charts ({', '.join(DOCS_CHARTS)}, every theme) and the README's alt text for the hero chart",
+    )
     args = parser.parse_args()
+    if args.docs and (args.out or args.theme or args.format or args.only):
+        parser.error("--docs picks the charts, themes, format and folder itself")
 
     if not args.results.is_file():
         print(f"{args.results} not found; run `cargo bench --bench workshop_mods` first", file=sys.stderr)
@@ -702,18 +758,25 @@ def main() -> int:
         for skipped in results.get("skipped", []):
             print(f"skipped {skipped['name']}: {skipped['reason']}", file=sys.stderr)
         return 1
-    out = args.out or args.results.parent / "charts"
-    out.mkdir(parents=True, exist_ok=True)
-    theme = THEMES[args.theme]
-    apply_theme(theme)
+    if args.docs:
+        jobs = [(DOCS_DIR / name, THEMES[name], DOCS_CHARTS, "png") for name in sorted(THEMES)]
+    else:
+        out = args.out or args.results.parent / "charts"
+        jobs = [(out, THEMES[args.theme or "dark"], args.only or list(CHARTS), args.format or "png")]
 
-    charts = [chart for name, chart in CHARTS.items() if not args.only or name in args.only]
-    written = [chart(results, mods, theme, out, args.format) for chart in charts]
+    written = []
+    for out, theme, names, fmt in jobs:
+        out.mkdir(parents=True, exist_ok=True)
+        apply_theme(theme)
+        written += [chart(results, mods, theme, out, fmt) for name, chart in CHARTS.items() if name in names]
     print_summary(results)
     print()
     for path in written:
         if path:
             print(f"wrote {path}")
+    if args.docs:
+        changed = update_readme(mods)
+        print(f"{'updated' if changed else 'kept'} the README's alt text: {readme_alt(mods)}")
     return 0
 
 
