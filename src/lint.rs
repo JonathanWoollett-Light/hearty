@@ -62,6 +62,7 @@ pub enum Lint {
     UnknownEffect,
     UnknownLocCommand,
     UnknownTrigger,
+    UnusedLocalisation,
     VariableComparison,
 }
 
@@ -115,7 +116,8 @@ impl Lint {
             | Self::UndefinedModifier
             | Self::UnknownEffect
             | Self::UnknownLocCommand
-            | Self::UnknownTrigger => ("problem fixed", "problems fixed"),
+            | Self::UnknownTrigger
+            | Self::UnusedLocalisation => ("problem fixed", "problems fixed"),
         };
         let noun = if count == 1 { singular } else { plural };
         format!("{} {noun}", crate::fmt_commas(count as u64))
@@ -166,6 +168,7 @@ impl Lint {
             Self::UnknownEffect => "unknown_effect",
             Self::UnknownLocCommand => "unknown_loc_command",
             Self::UnknownTrigger => "unknown_trigger",
+            Self::UnusedLocalisation => "unused_localisation",
             Self::VariableComparison => "variable_comparison",
         }
     }
@@ -182,6 +185,7 @@ impl Lint {
                 | Self::LocPlaceholder
                 | Self::LocSpelling
                 | Self::UnknownLocCommand
+                | Self::UnusedLocalisation
         )
     }
 }

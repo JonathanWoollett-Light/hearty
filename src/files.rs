@@ -8,6 +8,22 @@ use std::path::{Path, PathBuf};
 /// `--check`, `--fix` and the lint handle.
 const SCRIPT_DIRS: &[&str] = &["common", "events", "history"];
 
+/// The mod's folders whose text files may name localisation keys: the
+/// script folders, for the files [`scripts`] leaves out, and the
+/// interface, music, tutorials and strategic regions.
+const USAGE_DIRS: &[&str] = &[
+    "common",
+    "events",
+    "history",
+    "interface",
+    "map/strategicregions",
+    "music",
+    "tutorial",
+];
+
+/// The extensions of the text files [`usage`] finds, lowercase.
+const USAGE_EXTENSIONS: &[&str] = &["gfx", "gui", "txt"];
+
 /// A file found by [`walk`].
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Found {
@@ -49,6 +65,30 @@ pub fn scripts(root: &Path, span: &tracing::Span) -> Vec<ScriptFile> {
         .collect();
     files.sort_by(|a, b| a.relative.cmp(&b.relative));
     files
+}
+
+/// Every text file of the mod's [`USAGE_DIRS`] that isn't one of
+/// `scripts`, whose words the unused localisation reads (see
+/// [`crate::unused`]). `span` is the parent of the spans timing the walk.
+pub fn usage(root: &Path, scripts: &[ScriptFile], span: &tracing::Span) -> Vec<Found> {
+    let known: std::collections::HashSet<&Path> =
+        scripts.iter().map(|file| file.path.as_path()).collect();
+    USAGE_DIRS
+        .par_iter()
+        .flat_map_iter(|dir| walk(&root.join(dir), span))
+        .filter(|found| {
+            found
+                .path
+                .extension()
+                .and_then(|extension| extension.to_str())
+                .is_some_and(|extension| {
+                    USAGE_EXTENSIONS
+                        .iter()
+                        .any(|wanted| extension.eq_ignore_ascii_case(wanted))
+                })
+                && !known.contains(found.path.as_path())
+        })
+        .collect()
 }
 
 /// The mod's localisation files of every language (see

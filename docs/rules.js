@@ -1149,6 +1149,38 @@ window.HEARTY = {
           "files": [
             {
               "after": null,
+              "before": "add_namespace = example\n\ncountry_event = {\n\tid = example.1\n\ttitle = example.1.t\n\tdesc = example.1.d\n\tis_triggered_only = yes\n\n\toption = {\n\t\tname = example.1.a\n\t\tadd_political_power = 50\n\t}\n}\n",
+              "path": "events/example.txt"
+            },
+            {
+              "after": null,
+              "before": "﻿l_english:\n example.1.t:0 \"The Example Crisis\"\n example.1.d:0 \"Something has happened.\"\n example.1.a:0 \"Very well.\"\n example.1.b:0 \"We refuse.\"\n",
+              "path": "localisation/english/example_l_english.yml"
+            }
+          ],
+          "output": "<span class=\"fg3\">unused_localisation</span>\n\n  <span class=\"fg3\">⚠</span> nothing uses the localisation key `example.1.b`\n   ╭─[<span class=\"fg6 bold underline\">localisation/english/example_l_english.yml:5:2</span>]\n <span class=\"dim\">4</span> │  example.1.a:0 &quot;Very well.&quot;\n <span class=\"dim\">5</span> │  example.1.b:0 &quot;We refuse.&quot;\n   · <span class=\"fg5 bold\"> ───────────</span>\n   ╰────\n<span class=\"fg6\">  help: </span>remove it, or use it where it was meant to be shown\n",
+          "title": null
+        }
+      ],
+      "fix": false,
+      "group": "localisation",
+      "id": "unused_localisation",
+      "notes": "A key counts as used if its name, in any case, is written anywhere in the mod's text files outside `localisation/` (its `common/`, `events/` and `history/` files, its `interface/*.gui` and `*.gfx`, `music/`, `tutorial/` and `map/strategicregions/`; comments aside), or nested in a localisation value as `$KEY$`. A key the base game's localisation defines too is used by the game, which the mod overrides, and counts as a name, as does each modifier the game's `documentation/modifiers_documentation.md` lists. The game builds keys from names, so a key also counts as used if it is:\n\n- a name followed by parts the game adds: `_desc`, `_DEF`, `_ADJ`, `_short`, `_long`, `_plural`, `_noun`, `_party`, `_name`, `_subject`, an ideology or an autonomy state, as in `my_focus_desc`, `GER_DEF` and `GER_fascism_party_long`;\n- a name of four characters or more followed by one more part of any kind, as in `my_idea_tt`;\n- one of those, or a name, after one or two country tags, as the game looks up a country's own name for a piece of equipment (`GER_infantry_equipment_1_short`) and a subject's for its overlord (`SOV_GER_autonomy_reichskommissariat_DEF`);\n- a game rule's key (`RULE_<rule>`, `RULE_OPTION_<option>`, ...), a war's between two countries (`WAR_NAME_<TAG>_<TAG>`, `CIVIL_WAR_NAME_<TAG>_<TAG>`) or a country's divisions' (`UNIT_GENERIC_NAME_<TAG>`);\n- a name ending in a number that is written, as in `STATE_12` or `VICTORY_POINTS_3360`;\n- matched by a name the mod builds as it runs, `[ROOT.GetTag]_mobilised_tt` or a scripted effect's `my_$NAME$_tt`, or by a family of modifiers the game documents, `module_<EquipmentModule>_design_cost_factor`.\n\nWithout the game, a key the mod overrides can't be told from one nothing uses, so this lint runs only where hearty finds the game (see [`--game-dir`](#--game-dir)). Only the files of the checked languages are read (see [`--lang`](#--lang)), and each definition of an unused key is reported. The first 10 are shown in full and the rest counted.",
+      "summary": "A localisation key that nothing in the mod uses.",
+      "title": "Unused localisation",
+      "what": "Reports each key of the mod's localisation files that no script, interface file or other localisation uses, and that the game doesn't build from a name the mod writes.",
+      "why": "Players never see it. It is usually left over from an event option, focus or idea that was renamed or removed, or a typo in a key's name, which leaves the key the scripts use missing too."
+    },
+    {
+      "applies_to": [],
+      "category": "lint",
+      "examples": [
+        {
+          "after_command": null,
+          "command": "hearty --lint",
+          "files": [
+            {
+              "after": null,
               "before": "add_namespace = example\n\ncountry_event = {\n\tid = example.1\n\thidden = yes\n\tis_triggered_only = yes\n\n\timmediate = {\n\t\tcountry_event = generic.1 # the base game's\n\t\tcountry_event = { id = example.2 days = 7 }\n\t}\n}\n",
               "path": "events/example.txt"
             }

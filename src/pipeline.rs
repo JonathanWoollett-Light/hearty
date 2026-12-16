@@ -62,11 +62,17 @@ pub struct Outcome {
     pub keys: Vec<KeyUse>,
     /// The findings of the single-file lints, when linting.
     pub lints: Vec<lint::Finding>,
+    /// The keys the file defines, if it is a localisation file and
+    /// [`Settings::usage`] asks.
+    pub loc_keys: Vec<(Box<str>, crate::cst::Span)>,
     /// The redundant fields of the file, when linting.
     pub redundant: Vec<Finding>,
     /// Redundant fields `--fix` left because removing them would delete a
     /// comment.
     pub unfixed: usize,
+    /// The words the file uses, if [`Settings::usage`] asks (see
+    /// [`crate::unused`]).
+    pub words: crate::unused::Words,
     /// What `--check` would change.
     pub would_format: Option<FileChange>,
     /// Why writing the fixed or formatted file failed, if it did.
@@ -155,6 +161,9 @@ pub struct Settings {
     pub lint: bool,
     /// See `--max-width`.
     pub max_width: usize,
+    /// Collect the words the files use and the keys the localisation files
+    /// define, for the unused localisation (see [`crate::unused`]).
+    pub usage: bool,
 }
 
 /// Runs every formatter rule over `doc`, a script file of kind `kind`, in
@@ -380,9 +389,7 @@ pub fn process(file: &ScriptFile, settings: Settings) -> Outcome {
         return crate::loc_file::process(file, settings);
     }
     let mut outcome = Outcome::default();
-    let Some(text) =
-        tracing::info_span!("read").in_scope(|| std::fs::read_to_string(&file.path).ok())
-    else {
+    let Some(text) = read_text(file, settings, &mut outcome) else {
         // Unreadable, or not UTF-8: left alone.
         return outcome;
     };
@@ -532,7 +539,26 @@ pub fn process(file: &ScriptFile, settings: Settings) -> Outcome {
             (outcome.keys, outcome.index) = lint_unparsable(&disk.text, area);
         }
     }
+    if settings.usage {
+        outcome.words = tracing::info_span!("words")
+            .in_scope(|| crate::unused::script_words(disk.text.as_bytes()));
+    }
     outcome
+}
+
+/// The text of `file`, if it can be read and is UTF-8. The words of a file
+/// that isn't UTF-8 are still collected into `outcome`, if `settings` ask:
+/// what it names is used all the same.
+fn read_text(file: &ScriptFile, settings: Settings, outcome: &mut Outcome) -> Option<String> {
+    let bytes = tracing::info_span!("read").in_scope(|| std::fs::read(&file.path).ok())?;
+    String::from_utf8(bytes)
+        .map_err(|error| {
+            if settings.usage {
+                outcome.words = tracing::info_span!("words")
+                    .in_scope(|| crate::unused::script_words(error.as_bytes()));
+            }
+        })
+        .ok()
 }
 
 /// The localisation keys and the index of `text`, a script file of `area`
@@ -606,6 +632,7 @@ mod tests {
         format: true,
         lint: true,
         max_width: 100,
+        usage: true,
     };
 
     fn script(root: &Path, relative: &str, kind: FileKind, text: &str) -> ScriptFile {

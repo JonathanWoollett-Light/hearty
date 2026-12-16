@@ -214,6 +214,29 @@ impl Default for Colours {
     }
 }
 
+/// What [`lint`] collects from a file besides its findings.
+#[derive(Debug, Default)]
+struct Collected<'src> {
+    /// The localisation commands of its values (see [`commands`]).
+    commands: Vec<(IndexKind, &'src str, Span)>,
+    /// The keys it defines with a quoted value, and where.
+    keys: Vec<(&'src str, Span)>,
+    /// Its values, between their quotes.
+    values: Vec<&'src str>,
+}
+
+/// What [`lint_file`] found in a localisation file.
+#[derive(Debug, Default)]
+pub struct Linted {
+    pub findings: Vec<Finding>,
+    /// The localisation commands it uses (see [`commands`]).
+    pub index: FileIndex,
+    /// The keys it defines, and where.
+    pub keys: Vec<(Box<str>, Span)>,
+    /// The keys its values nest (see [`crate::unused::value_references`]).
+    pub words: crate::unused::Words,
+}
+
 /// A line of a localisation file, without its terminator.
 #[derive(Debug, Clone, Copy)]
 struct Line<'src> {
@@ -495,13 +518,13 @@ pub fn format(text: &str) -> Option<(String, Changes)> {
 /// The findings of the localisation lints in `text`, a file of `language`
 /// (as file names write it: `english`), in source order. `colours` are the
 /// colour codes the game knows. The localisation commands of the file's
-/// values are collected into `found`, if given, in the same pass (see
-/// [`commands`]).
+/// values (see [`commands`]), its keys and its values are collected into
+/// `found`, if given, in the same pass.
 fn lint<'src>(
     text: &'src str,
     language: &str,
     colours: Colours,
-    mut found: Option<&mut Vec<(IndexKind, &'src str, Span)>>,
+    mut found: Option<&mut Collected<'src>>,
 ) -> Vec<Finding> {
     let mut findings = Vec::new();
     let bom = text.len() - text.trim_start_matches(BOM).len();
@@ -530,7 +553,13 @@ fn lint<'src>(
                         let at = line.start + value_start;
                         check_value(value, at, colours, &mut findings);
                         if let Some(found) = found.as_deref_mut() {
-                            commands(value, at, found);
+                            commands(value, at, &mut found.commands);
+                            if let Some(key) = line.text.get(line.indent..entry.key_end) {
+                                found
+                                    .keys
+                                    .push((key, line.span(line.indent, entry.key_end)));
+                            }
+                            found.values.push(value);
                         }
                         if language == "english" {
                             check_spelling(value, at, &mut findings);
@@ -942,15 +971,32 @@ fn commands<'src>(value: &'src str, at: usize, found: &mut Vec<(IndexKind, &'src
 }
 
 /// The lints of `text`, a localisation file of `language` (see [`lint`]),
-/// and the localisation commands it uses (see [`commands`]).
-pub fn lint_with_index(text: &str, language: &str, colours: Colours) -> (Vec<Finding>, FileIndex) {
-    let mut found = Vec::new();
+/// the localisation commands it uses (see [`commands`]), and, if `usage`,
+/// the keys it defines and nests (see [`crate::unused`]).
+pub fn lint_file(text: &str, language: &str, colours: Colours, usage: bool) -> Linted {
+    let mut found = Collected::default();
     let findings = lint(text, language, colours, Some(&mut found));
     let index = FileIndex {
-        uses: crate::index::uses(found),
+        uses: crate::index::uses(found.commands),
         ..FileIndex::default()
     };
-    (findings, index)
+    if !usage {
+        return Linted {
+            findings,
+            index,
+            ..Linted::default()
+        };
+    }
+    Linted {
+        findings,
+        index,
+        keys: found
+            .keys
+            .into_iter()
+            .map(|(key, span)| (key.into(), span))
+            .collect(),
+        words: crate::unused::value_references(found.values),
+    }
 }
 
 /// Formats and lints `file`, a localisation file, as `settings` ask; see
@@ -1000,8 +1046,12 @@ pub fn process(file: &ScriptFile, settings: Settings) -> Outcome {
             .and_then(|name| name.to_str())
             .and_then(crate::localisation::language)
             .unwrap_or_default();
-        (outcome.lints, outcome.index) = tracing::info_span!("localisation lints")
-            .in_scope(|| lint_with_index(&text, language, settings.colours));
+        let linted = tracing::info_span!("localisation lints")
+            .in_scope(|| lint_file(&text, language, settings.colours, settings.usage));
+        outcome.lints = linted.findings;
+        outcome.index = linted.index;
+        outcome.loc_keys = linted.keys;
+        outcome.words = linted.words;
     }
     outcome
 }
@@ -1009,7 +1059,7 @@ pub fn process(file: &ScriptFile, settings: Settings) -> Outcome {
 #[cfg(test)]
 #[expect(clippy::unwrap_used, reason = "tests fail loudly by design")]
 mod tests {
-    use super::{Colours, DOUBLED, MISSPELLINGS, PLACEHOLDERS, format, lint_with_index, words};
+    use super::{Colours, DOUBLED, MISSPELLINGS, PLACEHOLDERS, format, lint_file, words};
     use crate::lint::Finding;
     use crate::report::Change;
 
@@ -1042,7 +1092,7 @@ mod tests {
                     b:0 \"[?my_var] [$KEY$.GetName] [TODO] [unbound] [Redacted] [my_scripted_loc]\"\n \
                     c:0 \"[GetCrisisName] [195.getnamedef] [not a command] [ROOT.GetNmae\"\n \
                     # d:0 \"[ROOT.InComment]\"\n";
-        let (_, found) = lint_with_index(text, "english", Colours::default());
+        let found = lint_file(text, "english", Colours::default(), false).index;
         let mut names: Vec<&str> = Vec::new();
         for used in &found.uses {
             for span in &used.spans {

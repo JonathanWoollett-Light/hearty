@@ -60,6 +60,7 @@ mod schema;
 mod simplify;
 mod sort;
 mod timings;
+mod unused;
 mod version;
 mod walk;
 
@@ -362,6 +363,8 @@ enum Done {
     #[default]
     Nothing,
     Script(Box<Outcome>),
+    /// The words of a text file that isn't a script (see [`unused`]).
+    Words(unused::Words),
 }
 
 /// What the lint needs besides the script pass's outcomes.
@@ -379,6 +382,20 @@ struct LintInputs<'run> {
     localisation: &'run [LocFile],
     /// The version check of `descriptor.mod`, running on its own thread.
     version: std::thread::JoinHandle<version::Report>,
+    /// The words of the mod's text files besides its scripts and
+    /// localisation (see [`files::usage`]), when the game was read.
+    words: Vec<unused::Words>,
+}
+
+/// What [`unused_localisation`] needs: the fields of [`LintInputs`] of the
+/// same names.
+struct Usage<'run> {
+    defined: &'run [Vec<Box<str>>],
+    definitions: Option<&'run index::Game>,
+    game: Option<&'run std::path::Path>,
+    languages: &'run [Language],
+    localisation: &'run [LocFile],
+    words: &'run [unused::Words],
 }
 
 /// A missing localisation to print: the key, the file defining it (an index
@@ -511,6 +528,18 @@ fn lint(
             outcomes.iter().map(|outcome| &outcome.index).collect();
         index::check(&paths, &indexes, inputs.definitions.as_ref())
     });
+    let usage = Usage {
+        defined: &inputs.defined,
+        definitions: inputs.definitions.as_ref(),
+        game: inputs.game.as_deref(),
+        languages: inputs.languages,
+        localisation: inputs.localisation,
+        words: &inputs.words,
+    };
+    let unused = report.in_scope(|| {
+        let _span = tracing::info_span!("unused localisation").entered();
+        unused_localisation(files, outcomes, &usage)
+    });
     // The script lints' findings, by lint, file and place; the first
     // `MAX_MISSING` of each lint are shown.
     let mut lint_findings: Vec<(usize, &lint::Finding)> = outcomes
@@ -518,6 +547,7 @@ fn lint(
         .enumerate()
         .flat_map(|(index, outcome)| outcome.lints.iter().map(move |finding| (index, finding)))
         .chain(across.iter().map(|(index, finding)| (*index, finding)))
+        .chain(unused.iter().map(|(index, finding)| (*index, finding)))
         .collect();
     lint_findings.sort_by_key(|&(file, finding)| {
         (
@@ -724,6 +754,75 @@ fn lint(
     }
 }
 
+/// The findings of `unused_localisation` (see [`unused`]), each with its
+/// file's index in `files`: the keys the mod's localisation files of the
+/// checked languages define that neither the mod uses nor the base game
+/// defines. None unless the game was read, which defines many of the keys
+/// mods override.
+fn unused_localisation(
+    files: &[ScriptFile],
+    outcomes: &[Outcome],
+    inputs: &Usage<'_>,
+) -> Vec<(usize, lint::Finding)> {
+    let Some(game) = inputs.definitions else {
+        return Vec::new();
+    };
+    let checked: Vec<&str> = inputs
+        .languages
+        .iter()
+        .map(|language| language.as_str())
+        .collect();
+    let keys: Vec<(usize, &str, cst::Span)> = files
+        .iter()
+        .zip(outcomes)
+        .enumerate()
+        .filter(|(_, (file, _))| {
+            file.relative
+                .file_name()
+                .and_then(|name| name.to_str())
+                .and_then(localisation::language)
+                .is_some_and(|language| checked.contains(&language))
+        })
+        .flat_map(|(index, (_, outcome))| {
+            outcome
+                .loc_keys
+                .iter()
+                .map(move |(key, span)| (index, &**key, *span))
+        })
+        .collect();
+    let ideologies: Vec<&str> = outcomes
+        .iter()
+        .flat_map(|outcome| &outcome.index.defs)
+        .filter(|def| def.kind == index::Kind::Ideology)
+        .map(|def| &*def.name)
+        .chain(game.names(index::Kind::Ideology))
+        .collect();
+    let first_game = inputs
+        .localisation
+        .iter()
+        .position(|file| file.game)
+        .unwrap_or(inputs.localisation.len());
+    let game_defined = inputs.defined.get(first_game..).unwrap_or_default();
+    // A key the game localises too is used by the game: the mod overrides
+    // it. And the mod may build keys from it (`<TAG>_<equipment>_short`).
+    let game_names = unused::Words::names(game_defined.iter().flatten().map(|key| &**key));
+    let modifiers = inputs
+        .game
+        .map(unused::documented_modifiers)
+        .unwrap_or_default();
+    let used = unused::Used::new(
+        outcomes
+            .iter()
+            .map(|outcome| &outcome.words)
+            .chain(inputs.words)
+            .chain([&game_names, &modifiers]),
+        ideologies,
+    );
+    let mut findings = unused::check(&keys, &used);
+    findings.sort_by_key(|(file, finding)| (*file, finding.span.start));
+    findings
+}
+
 /// Where to point a missing key's diagnostic in `text`: at its definition if
 /// that is where `span` says, else at its first appearance (or the start of
 /// the file).
@@ -895,6 +994,14 @@ fn run(args: &Args, start: std::time::Instant) -> Result<(), AppError> {
             )
         },
     );
+    // The unused localisation needs the words of the mod's other text
+    // files, and runs only with the game.
+    let usage = game.is_some();
+    let usage_files = if usage {
+        files::usage(&args.path, &files, &found)
+    } else {
+        Vec::new()
+    };
     drop(found);
     index::drop_overridden(&mut game_files, &files);
 
@@ -905,17 +1012,20 @@ fn run(args: &Args, start: std::time::Instant) -> Result<(), AppError> {
         format: actions.format,
         lint: lint_files,
         max_width: args.max_width,
+        usage,
     };
     // One pass over the script files and, alongside, the localisation
     // files, all on every core.
     let scripts = tracing::info_span!("scripts");
     let loading = lint_files.then(|| tracing::info_span!("localisation load"));
     let defining = tracing::info_span!("game definitions");
+    let reading = tracing::info_span!("usage");
     let sizes: Vec<u64> = files
         .iter()
         .map(|file| file.size)
         .chain(localisation_files.iter().map(|file| file.size))
         .chain(game_files.iter().map(|file| file.size))
+        .chain(usage_files.iter().map(|file| file.size))
         .collect();
     let done = pipeline::in_parallel(&sizes, |index| {
         if let Some(file) = files.get(index) {
@@ -941,6 +1051,16 @@ fn run(args: &Args, start: std::time::Instant) -> Result<(), AppError> {
                 tracing::info_span!(parent: &defining, "file", path = %file.relative.display())
                     .entered();
             Done::Game(index::game_file(file))
+        } else if let Some(file) = index
+            .checked_sub(files.len() + localisation_files.len() + game_files.len())
+            .and_then(|index| usage_files.get(index))
+        {
+            let _span = tracing::info_span!(parent: &reading, "file", path = %file.path.display())
+                .entered();
+            let bytes = tracing::info_span!("read")
+                .in_scope(|| std::fs::read(&file.path))
+                .unwrap_or_default();
+            Done::Words(tracing::info_span!("words").in_scope(|| unused::script_words(&bytes)))
         } else {
             Done::Nothing
         }
@@ -948,15 +1068,18 @@ fn run(args: &Args, start: std::time::Instant) -> Result<(), AppError> {
     drop(scripts);
     drop(loading);
     drop(defining);
+    drop(reading);
     let mut outcomes: Vec<Outcome> = Vec::with_capacity(files.len());
     let mut defined: Vec<Vec<Box<str>>> = Vec::with_capacity(localisation_files.len());
     let mut game_definitions: Vec<index::GameFile> = documented;
+    let mut words: Vec<unused::Words> = Vec::with_capacity(usage_files.len());
     for result in done {
         match result {
             Done::Game(file) => game_definitions.push(file),
             Done::Localisation(keys) => defined.push(keys),
             Done::Nothing => {}
             Done::Script(outcome) => outcomes.push(*outcome),
+            Done::Words(found) => words.push(found),
         }
     }
 
@@ -978,6 +1101,7 @@ fn run(args: &Args, start: std::time::Instant) -> Result<(), AppError> {
                 languages: &languages,
                 localisation: &localisation_files,
                 version,
+                words,
             },
             &report,
         ),

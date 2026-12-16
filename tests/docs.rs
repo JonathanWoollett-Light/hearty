@@ -567,6 +567,89 @@ installed, as in CI, keys only the base game defines are reported too, and the o
               know.",
     },
     Rule {
+        code: &["UnusedLocalisation"],
+        examples: &[Example {
+            args: &["--lint"],
+            changes: None,
+            diagnostics_only: true,
+            expect: &["nothing uses the localisation key `example.1.b`"],
+            files: &[
+                Source {
+                    path: "events/example.txt",
+                    shown: true,
+                    text: "add_namespace = example
+
+country_event = {
+	id = example.1
+	title = example.1.t
+	desc = example.1.d
+	is_triggered_only = yes
+
+	option = {
+		name = example.1.a
+		add_political_power = 50
+	}
+}
+",
+                },
+                Source {
+                    path: LOCALISATION,
+                    shown: true,
+                    text: "\u{feff}l_english:
+ example.1.t:0 \"The Example Crisis\"
+ example.1.d:0 \"Something has happened.\"
+ example.1.a:0 \"Very well.\"
+ example.1.b:0 \"We refuse.\"
+",
+                },
+                Source {
+                    path: "../game/localisation/english/vanilla_l_english.yml",
+                    shown: false,
+                    text: "\u{feff}l_english:\n VANILLA_KEY:0 \"From the base game\"\n",
+                },
+            ],
+            title: "",
+        }],
+        fix: Some(false),
+        group: "localisation",
+        id: "unused_localisation",
+        notes: "A key counts as used if its name, in any case, is written anywhere in the \
+mod's text files outside `localisation/` (its `common/`, `events/` and `history/` files, its \
+`interface/*.gui` and `*.gfx`, `music/`, `tutorial/` and `map/strategicregions/`; comments aside), \
+or nested in a localisation value as `$KEY$`. A key the base game's localisation defines too is \
+used by the game, which the mod overrides, and counts as a name, as does each modifier the \
+game's `documentation/modifiers_documentation.md` lists. The game builds keys from names, so a \
+key also counts as used if it is:
+
+- a name followed by parts the game adds: `_desc`, `_DEF`, `_ADJ`, `_short`, `_long`, \
+`_plural`, `_noun`, `_party`, `_name`, `_subject`, an ideology or an autonomy state, as in \
+`my_focus_desc`, `GER_DEF` and `GER_fascism_party_long`;
+- a name of four characters or more followed by one more part of any kind, as in `my_idea_tt`;
+- one of those, or a name, after one or two country tags, as the game looks up a country's own \
+name for a piece of equipment (`GER_infantry_equipment_1_short`) and a subject's for its \
+overlord (`SOV_GER_autonomy_reichskommissariat_DEF`);
+- a game rule's key (`RULE_<rule>`, `RULE_OPTION_<option>`, ...), a war's between two countries \
+(`WAR_NAME_<TAG>_<TAG>`, `CIVIL_WAR_NAME_<TAG>_<TAG>`) or a country's divisions' \
+(`UNIT_GENERIC_NAME_<TAG>`);
+- a name ending in a number that is written, as in `STATE_12` or `VICTORY_POINTS_3360`;
+- matched by a name the mod builds as it runs, `[ROOT.GetTag]_mobilised_tt` or a scripted \
+effect's `my_$NAME$_tt`, or by a family of modifiers the game documents, \
+`module_<EquipmentModule>_design_cost_factor`.
+
+Without the game, a key the mod overrides can't be told from one nothing uses, so this lint runs \
+only where hearty finds the game (see [`--game-dir`](#--game-dir)). Only the files of the checked \
+languages are read (see [`--lang`](#--lang)), and each definition of an unused key is reported. \
+The first {{max_shown}} are shown in full and the rest counted.",
+        summary: "A localisation key that nothing in the mod uses.",
+        title: "Unused localisation",
+        what: "Reports each key of the mod's localisation files that no script, interface file \
+               or other localisation uses, and that the game doesn't build from a name the mod \
+               writes.",
+        why: "Players never see it. It is usually left over from an event option, focus or \
+              idea that was renamed or removed, or a typo in a key's name, which leaves the key \
+              the scripts use missing too.",
+    },
+    Rule {
         code: &["UndefinedEvent"],
         examples: &[Example {
             args: &["--lint"],
@@ -957,6 +1040,12 @@ country_event = {
                     shown: false,
                     text: "# Localization Objects\n\n## Country\n\n### Properties\n\
                            **GetName**\n\n**GetAdjective**\n",
+                },
+                Source {
+                    path: "events/example.txt",
+                    shown: false,
+                    text: "add_namespace = example\ncountry_event = { id = example.1 title = \
+                           example.1.t desc = example.1.d is_triggered_only = yes }\n",
                 },
             ],
             title: "",

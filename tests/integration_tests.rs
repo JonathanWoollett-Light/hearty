@@ -1957,3 +1957,95 @@ fn test_lint_base_game_localisation() {
     );
     assert!(!result.stderr.contains("\"spacing.4.a\""), "{result}");
 }
+
+/// With the base game, keys of the mod's localisation that nothing uses are
+/// reported, in the checked languages only; keys written in the mod's
+/// scripts or interface, nested in other localisation, built from a name
+/// or matched by a name built at run time, and keys the game defines too,
+/// aren't. Without the game, none are.
+#[test]
+fn test_lint_unused_localisation() {
+    let tmp = tempfile::TempDir::new().unwrap();
+    let root = tmp.path().join("mod");
+    let game = tmp.path().join("game");
+    let files: &[(&Path, &str, &str)] = &[
+        (
+            &root,
+            "descriptor.mod",
+            "name=\"Unused\"\nsupported_version=\"1.17.*\"\n",
+        ),
+        (
+            &root,
+            "events/unused.txt",
+            "add_namespace = unused\ncountry_event = {\n\tid = unused.1\n\ttitle = unused.1.t\n\
+             \tdesc = unused.1.d\n\tis_triggered_only = yes\n\toption = {\n\t\tname = unused.1.a\n\
+             \t\tcustom_effect_tooltip = \"[ROOT.GetTag]_built_tt\"\n\t}\n\t# unused.1.b\n}\n",
+        ),
+        (
+            &root,
+            "common/national_focus/unused.txt",
+            "focus_tree = {\n\tid = unused_tree\n\tfocus = { id = UNU_focus x = 0 y = 0 cost = 1 }\n}\n",
+        ),
+        (
+            &root,
+            "interface/unused.gui",
+            "guiTypes = { instantTextBoxType = { text = \"UNU_GUI_TEXT\" } }\n",
+        ),
+        (
+            &root,
+            "localisation/english/unused_l_english.yml",
+            "\u{feff}l_english:\n unused.1.t:0 \"T\"\n unused.1.d:0 \"D $UNU_NESTED$\"\n unused.1.a:0 \"A\"\n\
+              unused.1.b:0 \"B\"\n UNU_focus:0 \"F\"\n UNU_focus_desc:0 \"F D\"\n GER_built_tt:0 \"Built\"\n\
+              UNU_GUI_TEXT:0 \"G\"\n UNU_NESTED:0 \"N\"\n VANILLA_KEY:0 \"Overridden\"\n UNU_orphan:0 \"O\"\n",
+        ),
+        (
+            &root,
+            "localisation/german/unused_l_german.yml",
+            "\u{feff}l_german:\n UNU_german_orphan:0 \"O\"\n",
+        ),
+        (
+            &game,
+            "localisation/english/vanilla_l_english.yml",
+            "\u{feff}l_english:\n VANILLA_KEY:0 \"Vanilla\"\n",
+        ),
+    ];
+    for (dir, path, text) in files {
+        let path = dir.join(path);
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        std::fs::write(path, text).unwrap();
+    }
+    let cache = seeded_cache();
+
+    let mut command = lint_command(&root, &["--lint"], cache.path());
+    command.env("HEARTY_GAME_DIR", &game);
+    let result = output(&mut command);
+    for key in ["unused.1.b", "UNU_orphan"] {
+        assert!(
+            result
+                .stderr
+                .contains(&format!("nothing uses the localisation key `{key}`")),
+            "{key}: {result}"
+        );
+    }
+    assert_eq!(
+        result.stderr.matches("unused_localisation").count(),
+        2,
+        "{result}"
+    );
+    assert!(!result.stderr.contains("UNU_german_orphan"), "{result}");
+
+    // German is read when it is checked.
+    let mut command = lint_command(&root, &["--lint", "--lang", "german"], cache.path());
+    command.env("HEARTY_GAME_DIR", &game);
+    let result = output(&mut command);
+    assert!(
+        result
+            .stderr
+            .contains("nothing uses the localisation key `UNU_german_orphan`"),
+        "{result}"
+    );
+
+    // Without the game, nothing is reported.
+    let result = lint(&root, &["--lint"], cache.path());
+    assert!(!result.stderr.contains("unused_localisation"), "{result}");
+}

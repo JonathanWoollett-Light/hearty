@@ -214,6 +214,15 @@ pub struct Game {
 }
 
 impl Game {
+    /// The names of `kind` the game defines.
+    pub fn names(&self, kind: Kind) -> impl Iterator<Item = &str> {
+        self.files
+            .iter()
+            .flat_map(|file| &file.names)
+            .filter(move |(other, _)| *other == kind)
+            .map(|(_, name)| &**name)
+    }
+
     /// The game's definitions, of each of its `files` (see [`game_file`]).
     pub const fn new(files: Vec<GameFile>) -> Self {
         Self { files }
@@ -1472,7 +1481,7 @@ mod corpus {
                     let area = Area::of(&file.relative, file.kind);
                     if file.kind == crate::schema::FileKind::Localisation {
                         let colours = crate::loc_file::Colours::VANILLA;
-                        return crate::loc_file::lint_with_index(&text, "", colours).1;
+                        return crate::loc_file::lint_file(&text, "", colours, false).index;
                     }
                     crate::cst::parse(&text).map_or_else(
                         |_| {

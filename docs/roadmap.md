@@ -195,6 +195,8 @@ hearty now formats and lints `localisation/**/*.yml` as a kind of file of its ow
 | `loc_placeholder` | A value that is nothing but a placeholder (`TODO`, `TBD`, `WIP`). | lint | `validate_localisation.py` (`loc-placeholder`) |
 | `loc_spelling` | In English files, words from a list of common misspellings, and words that are never written twice in a row ("the the"). | lint | `validate_localisation.py` (`loc-typo-watchlist`, `loc-repeated-word`) |
 
+Added since, though not one of MD's checks: `unused_localisation`, a key of the mod's localisation that nothing uses. A key counts as used if its name is written in the mod's other files, nested as `$KEY$`, built by the game from a name (`<focus>_desc`, `<TAG>_<ideology>_DEF`, `<TAG>_<equipment>_short`, `RULE_<rule>`, `WAR_NAME_<TAG>_<TAG>`) or matched by a name the mod builds as it runs (`[ROOT.GetTag]_x_tt`). A key the game defines too is an override, so the lint runs only with the game. Over the five benchmark mods it reports 963 to 7,152 keys each; every one of about 40 drawn at random from Millennium Dawn, Old World Blues and The Road to 56 and checked by hand was used nowhere, most often left by a removed or renamed event, focus or country.
+
 Narrowed or left out from the draft:
 
 - **Colours opened and never closed with `§!`.** Vanilla writes values that open a colour for the text after them, such as a lone `§R`.
