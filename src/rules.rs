@@ -104,6 +104,12 @@ impl Skip {
     #[cfg(test)]
     pub const NONE: Self = Self { lints: 0, rules: 0 };
 
+    /// Whether the rule `id` names is skipped (`false` if it names none).
+    pub fn has(self, id: &str) -> bool {
+        Self::parse([id])
+            .is_ok_and(|one| one.lints & self.lints != 0 || one.rules & self.rules != 0)
+    }
+
     /// Every rule id, sorted.
     pub fn ids() -> Vec<&'static str> {
         let mut ids: Vec<&'static str> = Lint::ALL
@@ -156,6 +162,8 @@ mod tests {
         assert!(!skip.lint(Lint::Misnamed));
         assert!(skip.rule(Rule::Indent) && skip.rule(Rule::MissingLocalisation));
         assert!(!skip.rule(Rule::FieldOrder));
+        assert!(skip.has("bare_word") && skip.has("indent") && !skip.has("misnamed"));
+        assert!(!skip.has("no_such_rule"));
         assert_eq!(Skip::parse(["indent", "no_such_rule"]), Err("no_such_rule"));
         assert_eq!(Skip::parse([]), Ok(Skip::default()));
     }

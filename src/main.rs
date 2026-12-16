@@ -38,6 +38,7 @@
     reason = "Mitigates excessive and sometimes conflicting warnings from `clippy::restriction`."
 )]
 
+mod baseline;
 mod cst;
 mod docs;
 mod field_order;
@@ -94,6 +95,12 @@ static GLOBAL: mimalloc::MiMalloc = mimalloc::MiMalloc;
 
 #[derive(Debug, thiserror::Error)]
 enum AppError {
+    #[error("failed to read the baseline {0}: {1}")]
+    BaselineRead(std::path::PathBuf, String),
+    #[error("--baseline and --write-baseline need the lint: add --lint")]
+    BaselineWithoutLint,
+    #[error("failed to write the baseline {0}: {1}")]
+    BaselineWrite(std::path::PathBuf, std::io::Error),
     #[error("failed to write the flamegraph: {0}")]
     Flamegraph(std::io::Error),
     #[error("formatting check failed: one or more files would be reformatted")]
@@ -165,6 +172,12 @@ struct Args {
     #[arg(long, conflicts_with = "lang")]
     all: bool,
 
+    /// Hide the lint's findings recorded in FILE by --write-baseline, so
+    /// only new ones are reported and fail the run. A finding is matched by
+    /// its rule, its file and what it is about, not its line.
+    #[arg(long, value_name = "FILE")]
+    baseline: Option<std::path::PathBuf>,
+
     /// Verify formatting without modifying files; exits non-zero on drift.
     #[arg(long)]
     check: bool,
@@ -227,6 +240,11 @@ struct Args {
     /// threads spent in it summed over threads, its calls and its share.
     #[arg(long)]
     timings: bool,
+
+    /// Record the lint's findings in FILE, for --baseline, and exit
+    /// successfully whatever they are.
+    #[arg(long, value_name = "FILE")]
+    write_baseline: Option<std::path::PathBuf>,
 }
 
 impl Args {
@@ -381,6 +399,8 @@ enum Done {
 
 /// What the lint needs besides the script pass's outcomes.
 struct LintInputs<'run> {
+    /// The baseline to hide findings of, and to write, if any.
+    baseline: baseline::Gate,
     /// The keys each file of `localisation` defines.
     defined: Vec<Vec<Box<str>>>,
     /// The base game's definitions, if it was read.
@@ -399,6 +419,8 @@ struct LintInputs<'run> {
     /// The words of the mod's text files besides its scripts and
     /// localisation (see [`files::usage`]), when the game was read.
     words: Vec<unused::Words>,
+    /// Where to write the baseline, if anywhere.
+    write_baseline: Option<&'run std::path::Path>,
 }
 
 /// What [`unused_localisation`] needs: the fields of [`LintInputs`] of the
@@ -482,6 +504,12 @@ fn lint(
         print!("{}", version.stdout);
         eprint!("{}", version.stderr);
     }
+    let mut baseline_gate = inputs.baseline;
+    let path_of = |index: usize| {
+        files
+            .get(index)
+            .map_or(std::path::Path::new(""), |file| file.relative.as_path())
+    };
     let skip_missing = inputs.skip.rule(rules::Rule::MissingLocalisation);
     let skip_redundant = inputs.skip.rule(rules::Rule::RedundantFields);
 
@@ -523,7 +551,9 @@ fn lint(
                 .filter(|&(bit, _)| (mask >> bit) & 1 == 0)
                 .map(|(_, language)| language.as_str())
                 .collect();
-            if missing_langs.is_empty() {
+            if missing_langs.is_empty()
+                || !baseline_gate.admit(rules::Rule::MissingLocalisation.id(), path_of(file), key)
+            {
                 continue;
             }
             missing += 1;
@@ -533,16 +563,7 @@ fn lint(
         }
     });
 
-    let redundant: u64 = outcomes
-        .iter()
-        .map(|outcome| outcome.redundant.len() as u64)
-        .sum();
-    let fixable = outcomes
-        .iter()
-        .flat_map(|outcome| &outcome.redundant)
-        .filter(|finding| finding.fix.is_some())
-        .count() as u64;
-    let shown_redundant: Vec<(usize, &redundant::Finding)> = outcomes
+    let redundant_findings: Vec<(usize, &redundant::Finding)> = outcomes
         .iter()
         .enumerate()
         .flat_map(|(index, outcome)| {
@@ -551,7 +572,23 @@ fn lint(
                 .iter()
                 .map(move |finding| (index, finding))
         })
+        .filter(|&(index, finding)| {
+            baseline_gate.admit(
+                rules::Rule::RedundantFields.id(),
+                path_of(index),
+                &finding.text,
+            )
+        })
+        .collect();
+    let redundant = redundant_findings.len() as u64;
+    let fixable = redundant_findings
+        .iter()
+        .filter(|(_, finding)| finding.fix.is_some())
+        .count() as u64;
+    let shown_redundant: Vec<(usize, &redundant::Finding)> = redundant_findings
+        .iter()
         .take(usize::try_from(MAX_MISSING).unwrap_or(usize::MAX))
+        .copied()
         .collect();
 
     // The findings of the lints of the whole mod.
@@ -597,6 +634,24 @@ fn lint(
             finding.span.start,
         )
     });
+    // A baseline needs the text of each finding, so then every file with
+    // one is read again; else only those of the findings shown.
+    let mut texts: BTreeMap<usize, Arc<str>> = if baseline_gate.is_active() {
+        let with_findings: BTreeSet<usize> = lint_findings.iter().map(|&(file, _)| file).collect();
+        read_texts(files, with_findings, report)
+    } else {
+        BTreeMap::new()
+    };
+    if baseline_gate.is_active() {
+        lint_findings.retain(|&(file, finding)| {
+            let src = texts.get(&file).map_or("", |text| &**text);
+            baseline_gate.admit(
+                finding.lint.id(),
+                path_of(file),
+                &baseline::lint_text(&finding.message, src, finding.span),
+            )
+        });
+    }
     let lint_problems = lint_findings.len() as u64;
     let localisation_problems = lint_findings
         .iter()
@@ -624,16 +679,9 @@ fn lint(
         .map(|&(_, file, ..)| file)
         .chain(shown_redundant.iter().map(|&(file, _)| file))
         .chain(shown_lints.iter().map(|&(file, _)| file))
+        .filter(|file| !texts.contains_key(file))
         .collect();
-    let texts: BTreeMap<usize, Arc<str>> = wanted
-        .into_par_iter()
-        .filter_map(|index| {
-            let file = files.get(index)?;
-            let _span = tracing::info_span!(parent: report, "read").entered();
-            let text = std::fs::read_to_string(&file.path).unwrap_or_default();
-            Some((index, Arc::from(text)))
-        })
-        .collect();
+    texts.extend(read_texts(files, wanted, report));
 
     report.in_scope(|| {
         let handler = report_handler();
@@ -790,6 +838,30 @@ fn lint(
     // milliseconds to free one by one on this thread; the pool shares that.
     inputs.defined.into_par_iter().for_each(drop);
 
+    if let Some(known) = &baseline_gate.known {
+        println!(
+            "Hid {} problems the baseline records.",
+            fmt_commas(baseline_gate.hidden)
+        );
+        if known.len() > 0 {
+            println!(
+                "{} problems the baseline records no longer occur: run with --write-baseline to drop them.",
+                fmt_commas(known.len() as u64)
+            );
+        }
+    }
+    if let (Some(found), Some(path)) = (&baseline_gate.found, inputs.write_baseline) {
+        found
+            .write(path)
+            .map_err(|error| AppError::BaselineWrite(path.to_path_buf(), error))?;
+        println!(
+            "Wrote the {} problems found to the baseline {}.",
+            fmt_commas(found.len() as u64),
+            path.display()
+        );
+        return Ok(());
+    }
+
     let problems = missing + redundant + lint_problems;
     if problems > 0 {
         Err(AppError::LintFindings(problems))
@@ -865,6 +937,24 @@ fn unused_localisation(
     let mut findings = unused::check(&keys, &used);
     findings.sort_by_key(|(file, finding)| (*file, finding.span.start));
     findings
+}
+
+/// The text of each of `files` that `indices` name (indices into it), read
+/// on every core. `report` is the span of the report.
+fn read_texts(
+    files: &[ScriptFile],
+    indices: BTreeSet<usize>,
+    report: &tracing::Span,
+) -> BTreeMap<usize, Arc<str>> {
+    indices
+        .into_par_iter()
+        .filter_map(|index| {
+            let file = files.get(index)?;
+            let _span = tracing::info_span!(parent: report, "read").entered();
+            let text = std::fs::read_to_string(&file.path).unwrap_or_default();
+            Some((index, Arc::from(text)))
+        })
+        .collect()
 }
 
 /// Where to point a missing key's diagnostic in `text`: at its definition if
@@ -964,6 +1054,26 @@ fn run(args: &Args, start: std::time::Instant) -> Result<(), AppError> {
     let actions = args.actions();
     let languages = args.active_languages();
     let skip = args.skipped();
+    if !actions.lint && (args.baseline.is_some() || args.write_baseline.is_some()) {
+        return Err(AppError::BaselineWithoutLint);
+    }
+    let baseline_gate = baseline::Gate {
+        found: args
+            .write_baseline
+            .is_some()
+            .then(baseline::Baseline::default),
+        hidden: 0,
+        known: args
+            .baseline
+            .as_deref()
+            .map(|path| {
+                let mut known = baseline::Baseline::read(path)
+                    .map_err(|error| AppError::BaselineRead(path.to_path_buf(), error))?;
+                known.forget_skipped(skip);
+                Ok::<_, AppError>(known)
+            })
+            .transpose()?,
+    };
     // The lint needs a `descriptor.mod`. Its version check may wait on the
     // network or steamcmd, so it starts now, on a thread of its own.
     let descriptor = actions
@@ -1141,6 +1251,7 @@ fn run(args: &Args, start: std::time::Instant) -> Result<(), AppError> {
             &files,
             &outcomes,
             LintInputs {
+                baseline: baseline_gate,
                 defined,
                 definitions: game.is_some().then(|| index::Game::new(game_definitions)),
                 game,
@@ -1149,6 +1260,7 @@ fn run(args: &Args, start: std::time::Instant) -> Result<(), AppError> {
                 skip,
                 version,
                 words,
+                write_baseline: args.write_baseline.as_deref(),
             },
             &report,
         ),

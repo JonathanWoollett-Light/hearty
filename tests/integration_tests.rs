@@ -2201,3 +2201,120 @@ fn test_skip_lints() {
         "{result}"
     );
 }
+
+#[test]
+fn test_baseline() {
+    let tmp = tempfile::TempDir::new().unwrap();
+    let root = tmp.path().join("mod");
+    let baseline = tmp.path().join("baseline.json");
+    let event = |id: &str| {
+        format!(
+            "country_event = {{\n\tid = {id}\n\ttitle = {id}.t\n\tis_triggered_only = yes\n}}\n"
+        )
+    };
+    write_files(
+        &root,
+        &[
+            (
+                "descriptor.mod",
+                "name=\"Base\"\nsupported_version=\"1.17.*\"\n",
+            ),
+            (
+                "events/b.txt",
+                &format!("add_namespace = b\n{}", event("b.1")),
+            ),
+            (
+                "localisation/english/b_l_english.yml",
+                "\u{feff}l_english:\n",
+            ),
+        ],
+    );
+    let cache = seeded_cache();
+    let baseline_arg = baseline.to_str().unwrap();
+
+    // Writing the baseline succeeds whatever is found.
+    let result = lint(
+        &root,
+        &["--lint", "--write-baseline", baseline_arg],
+        cache.path(),
+    );
+    assert!(result.status.success(), "{result}");
+    assert!(
+        result.stderr.contains("\"b.1.t\" not localised"),
+        "{result}"
+    );
+    let written: Value =
+        serde_json::from_str(&std::fs::read_to_string(&baseline).unwrap()).unwrap();
+    assert_eq!(
+        written["findings"],
+        serde_json::json!([{ "file": "events/b.txt", "rule": "missing_localisation", "text": "b.1.t" }])
+    );
+
+    // The finding stays known after moving down, and a new one fails.
+    write_files(
+        &root,
+        &[(
+            "events/b.txt",
+            &format!(
+                "# Moved.\n\nadd_namespace = b\n{}{}",
+                event("b.1"),
+                event("b.2")
+            ),
+        )],
+    );
+    let result = lint(&root, &["--lint", "--baseline", baseline_arg], cache.path());
+    assert!(!result.status.success(), "{result}");
+    assert!(!result.stderr.contains("\"b.1.t\""), "{result}");
+    assert!(
+        result.stderr.contains("\"b.2.t\" not localised"),
+        "{result}"
+    );
+    assert!(
+        result
+            .stdout
+            .contains("Hid 1 problems the baseline records."),
+        "{result}"
+    );
+
+    // Fixed findings are noted, and the baseline can be rewritten.
+    write_files(
+        &root,
+        &[(
+            "localisation/english/b_l_english.yml",
+            "\u{feff}l_english:\n b.1.t:0 \"T\"\n b.2.t:0 \"T\"\n",
+        )],
+    );
+    let result = lint(&root, &["--lint", "--baseline", baseline_arg], cache.path());
+    assert!(result.status.success(), "{result}");
+    assert!(
+        result
+            .stdout
+            .contains("1 problems the baseline records no longer occur"),
+        "{result}"
+    );
+    let result = lint(
+        &root,
+        &[
+            "--lint",
+            "--baseline",
+            baseline_arg,
+            "--write-baseline",
+            baseline_arg,
+        ],
+        cache.path(),
+    );
+    assert!(result.status.success(), "{result}");
+    let written: Value =
+        serde_json::from_str(&std::fs::read_to_string(&baseline).unwrap()).unwrap();
+    assert_eq!(written["findings"], serde_json::json!([]));
+
+    // A baseline needs the lint, and a readable file.
+    let result = run(&root, &["--check", "--baseline", baseline_arg]);
+    assert!(result.stderr.contains("need the lint"), "{result}");
+    std::fs::write(&baseline, "[]").unwrap();
+    let result = lint(&root, &["--lint", "--baseline", baseline_arg], cache.path());
+    assert!(
+        result.stderr.contains("failed to read the baseline"),
+        "{result}"
+    );
+}
