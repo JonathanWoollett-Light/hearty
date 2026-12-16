@@ -56,6 +56,7 @@ mod pipeline;
 mod redundant;
 mod reflow;
 mod report;
+mod rules;
 mod schema;
 mod simplify;
 mod sort;
@@ -215,6 +216,12 @@ struct Args {
     #[arg(long, hide = true)]
     rules_json: bool,
 
+    /// Rules not to run, named as the rules site names them: lints and
+    /// formatting rules. List several, or repeat it: --skip indent bare_word,
+    /// --skip indent,bare_word or --skip indent --skip bare_word.
+    #[arg(long, value_name = "RULE", num_args = 1.., value_delimiter = ',', value_parser = rule_id)]
+    skip: Vec<String>,
+
     /// Print a breakdown of where the run's time went to stderr: for each
     /// part (action, file, formatter rule, parse, lint step), the time
     /// threads spent in it summed over threads, its calls and its share.
@@ -256,6 +263,11 @@ impl Args {
         languages.sort_unstable();
         languages.dedup();
         languages
+    }
+
+    /// The rules `--skip` names.
+    fn skipped(&self) -> rules::Skip {
+        rules::Skip::parse(self.skip.iter().map(String::as_str)).unwrap_or_default()
     }
 }
 
@@ -380,6 +392,8 @@ struct LintInputs<'run> {
     /// The localisation files of the checked languages, the mod's and then
     /// the base game's.
     localisation: &'run [LocFile],
+    /// The rules `--skip` turns off.
+    skip: rules::Skip,
     /// The version check of `descriptor.mod`, running on its own thread.
     version: std::thread::JoinHandle<version::Report>,
     /// The words of the mod's text files besides its scripts and
@@ -401,6 +415,22 @@ struct Usage<'run> {
 /// A missing localisation to print: the key, the file defining it (an index
 /// into the script files), where, and the languages it is missing from.
 type MissingKey<'run> = (&'run str, usize, Option<cst::Span>, String);
+
+/// `id` if it names a rule `--skip` can skip, else why not.
+fn rule_id(id: &str) -> Result<String, String> {
+    if rules::Skip::parse([id]).is_ok() {
+        return Ok(id.to_owned());
+    }
+    let hint = if std::path::Path::new(id).is_dir() {
+        " (to give the mod's folder after --skip, put `--` before it)"
+    } else {
+        ""
+    };
+    Err(format!(
+        "no rule is named `{id}`{hint}; the rules are {}",
+        rules::Skip::ids().join(", ")
+    ))
+}
 
 fn fmt_commas(n: u64) -> String {
     let digits = n.to_string();
@@ -452,6 +482,8 @@ fn lint(
         print!("{}", version.stdout);
         eprint!("{}", version.stderr);
     }
+    let skip_missing = inputs.skip.rule(rules::Rule::MissingLocalisation);
+    let skip_redundant = inputs.skip.rule(rules::Rule::RedundantFields);
 
     // The keys the scripts use, each with the file (in path order) and
     // place that first defines it: every use in path order, then source
@@ -467,6 +499,9 @@ fn lint(
                 .map(move |used| (used.key.as_str(), index, used.span))
         })
         .collect();
+    if skip_missing {
+        things.clear();
+    }
     things.par_sort_by(|a, b| a.0.cmp(b.0));
     things.dedup_by(|later, first| later.0 == first.0);
     let wanted: Vec<&str> = things.iter().map(|&(key, ..)| key).collect();
@@ -520,7 +555,7 @@ fn lint(
         .collect();
 
     // The findings of the lints of the whole mod.
-    let across: Vec<(usize, lint::Finding)> = report.in_scope(|| {
+    let mut across: Vec<(usize, lint::Finding)> = report.in_scope(|| {
         let _span = tracing::info_span!("index").entered();
         let paths: Vec<&std::path::Path> =
             files.iter().map(|file| file.relative.as_path()).collect();
@@ -528,6 +563,7 @@ fn lint(
             outcomes.iter().map(|outcome| &outcome.index).collect();
         index::check(&paths, &indexes, inputs.definitions.as_ref())
     });
+    across.retain(|(_, finding)| !inputs.skip.lint(finding.lint));
     let usage = Usage {
         defined: &inputs.defined,
         definitions: inputs.definitions.as_ref(),
@@ -536,10 +572,14 @@ fn lint(
         localisation: inputs.localisation,
         words: &inputs.words,
     };
-    let unused = report.in_scope(|| {
-        let _span = tracing::info_span!("unused localisation").entered();
-        unused_localisation(files, outcomes, &usage)
-    });
+    let unused = if inputs.skip.lint(lint::Lint::UnusedLocalisation) {
+        Vec::new()
+    } else {
+        report.in_scope(|| {
+            let _span = tracing::info_span!("unused localisation").entered();
+            unused_localisation(files, outcomes, &usage)
+        })
+    };
     // The script lints' findings, by lint, file and place; the first
     // `MAX_MISSING` of each lint are shown.
     let mut lint_findings: Vec<(usize, &lint::Finding)> = outcomes
@@ -634,11 +674,13 @@ fn lint(
                     game::GAME_DIR_VAR
                 ),
             }
-            println!(
-                "Found {}/{} missing localisations.",
-                fmt_commas(missing),
-                fmt_commas(things.len() as u64)
-            );
+            if !skip_missing {
+                println!(
+                    "Found {}/{} missing localisations.",
+                    fmt_commas(missing),
+                    fmt_commas(things.len() as u64)
+                );
+            }
             Ok::<(), AppError>(())
         })?;
 
@@ -671,11 +713,13 @@ fn lint(
             if redundant > MAX_MISSING {
                 eprintln!("⋮ ({} more not shown)", redundant - MAX_MISSING);
             }
-            println!(
-                "\nFound {} redundant fields ({} fixable with --fix).",
-                fmt_commas(redundant),
-                fmt_commas(fixable)
-            );
+            if !skip_redundant {
+                println!(
+                    "\nFound {} redundant fields ({} fixable with --fix).",
+                    fmt_commas(redundant),
+                    fmt_commas(fixable)
+                );
+            }
             Ok::<(), AppError>(())
         })?;
 
@@ -919,6 +963,7 @@ fn report_handler() -> miette::GraphicalReportHandler {
 fn run(args: &Args, start: std::time::Instant) -> Result<(), AppError> {
     let actions = args.actions();
     let languages = args.active_languages();
+    let skip = args.skipped();
     // The lint needs a `descriptor.mod`. Its version check may wait on the
     // network or steamcmd, so it starts now, on a thread of its own.
     let descriptor = actions
@@ -938,7 +983,7 @@ fn run(args: &Args, start: std::time::Instant) -> Result<(), AppError> {
         .as_deref()
         .map(game::replaced_folders)
         .unwrap_or_default();
-    let version = descriptor.map(|descriptor| version::spawn(descriptor, args.path.clone()));
+    let version = descriptor.map(|descriptor| version::spawn(descriptor, args.path.clone(), skip));
 
     let found = tracing::info_span!("find files");
     // The mod's localisation files are formatted and linted with its
@@ -996,7 +1041,7 @@ fn run(args: &Args, start: std::time::Instant) -> Result<(), AppError> {
     );
     // The unused localisation needs the words of the mod's other text
     // files, and runs only with the game.
-    let usage = game.is_some();
+    let usage = game.is_some() && !skip.lint(lint::Lint::UnusedLocalisation);
     let usage_files = if usage {
         files::usage(&args.path, &files, &found)
     } else {
@@ -1012,6 +1057,7 @@ fn run(args: &Args, start: std::time::Instant) -> Result<(), AppError> {
         format: actions.format,
         lint: lint_files,
         max_width: args.max_width,
+        skip,
         usage,
     };
     // One pass over the script files and, alongside, the localisation
@@ -1100,6 +1146,7 @@ fn run(args: &Args, start: std::time::Instant) -> Result<(), AppError> {
                 game,
                 languages: &languages,
                 localisation: &localisation_files,
+                skip,
                 version,
                 words,
             },

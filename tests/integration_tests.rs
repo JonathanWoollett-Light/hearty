@@ -2049,3 +2049,155 @@ fn test_lint_unused_localisation() {
     let result = lint(&root, &["--lint"], cache.path());
     assert!(!result.stderr.contains("unused_localisation"), "{result}");
 }
+
+/// Writes `files` (path and text) under `root`.
+fn write_files(root: &Path, files: &[(&str, &str)]) {
+    for (path, text) in files {
+        let path = root.join(path);
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        std::fs::write(path, text).unwrap();
+    }
+}
+
+#[test]
+fn test_skip_formatting_rules() {
+    let tmp = tempfile::TempDir::new().unwrap();
+    let root = tmp.path();
+    write_files(
+        root,
+        &[
+            ("descriptor.mod", "name=\"Skip\"\n"),
+            (
+                "common/scripted_effects/x.txt",
+                "x = {\n      a = yes   \n      b = yes\n}\n",
+            ),
+        ],
+    );
+    let result = run(
+        root,
+        &[
+            "--format",
+            "--skip",
+            "join_short_blocks,trailing_whitespace",
+        ],
+    );
+    assert!(result.status.success(), "{result}");
+    assert_eq!(
+        std::fs::read_to_string(root.join("common/scripted_effects/x.txt")).unwrap(),
+        "x = {\n\ta = yes   \n\tb = yes\n}\n",
+        "re-indented, but neither joined nor trimmed"
+    );
+    // With every rule that would change it skipped, it is formatted.
+    let result = run(
+        root,
+        &[
+            "--check",
+            "--skip",
+            "join_short_blocks",
+            "--skip",
+            "trailing_whitespace",
+        ],
+    );
+    assert!(result.status.success(), "{result}");
+
+    // An unknown rule is refused, naming the rules.
+    let result = run(root, &["--check", "--skip", "indent", "no_such_rule"]);
+    assert_eq!(result.status.code(), Some(2), "{result}");
+    assert!(
+        result.stderr.contains("no rule is named `no_such_rule`")
+            && result.stderr.contains("trailing_whitespace"),
+        "{result}"
+    );
+    // So is a folder given after it, with a hint.
+    let mut command = hearty_with(&["--check", "--skip", "indent"]);
+    command.arg(root);
+    let result = output(&mut command);
+    assert!(result.stderr.contains("put `--` before it"), "{result}");
+}
+
+#[test]
+fn test_skip_lints() {
+    let tmp = tempfile::TempDir::new().unwrap();
+    let root = tmp.path();
+    write_files(
+        root,
+        &[
+            (
+                "descriptor.mod",
+                "name=\"Skip\"\nsupported_version=\"1.17.*\"\n",
+            ),
+            (
+                "events/a.txt",
+                "add_namespace = a\ncountry_event = {\n\tid = a.1\n\ttitle = a.1.t\n\
+                 \tis_triggered_only = yes\n\toption = { name = a.1.a trigger = { OR = { tag = GER } } }\n}\n",
+            ),
+            (
+                "localisation/english/a_l_english.yml",
+                "\u{feff}l_english:\n a.1.a:0 \"A\"\n",
+            ),
+        ],
+    );
+    let cache = seeded_cache();
+    let result = lint(root, &["--lint"], cache.path());
+    assert!(!result.status.success(), "{result}");
+    assert!(
+        result.stderr.contains("\"a.1.t\" not localised"),
+        "{result}"
+    );
+    assert!(result.stderr.contains("single_condition_or"), "{result}");
+
+    let result = lint(
+        root,
+        &[
+            "--lint",
+            "--skip",
+            "missing_localisation",
+            "single_condition_or",
+        ],
+        cache.path(),
+    );
+    assert!(result.status.success(), "{result}");
+    assert!(!result.stderr.contains("not localised"), "{result}");
+    assert!(!result.stderr.contains("single_condition_or"), "{result}");
+
+    // A skipped lint isn't fixed either.
+    let file = root.join("events/a.txt");
+    let before = std::fs::read_to_string(&file).unwrap();
+    let result = lint(
+        root,
+        &[
+            "--lint",
+            "--fix",
+            "--skip",
+            "single_condition_or",
+            "missing_localisation",
+        ],
+        cache.path(),
+    );
+    assert!(result.status.success(), "{result}");
+    assert!(
+        std::fs::read_to_string(&file).unwrap().contains("OR = {"),
+        "{before}"
+    );
+
+    // Without the version check, the version cache isn't needed.
+    let empty = tempfile::TempDir::new().unwrap();
+    let mut command = hearty(
+        root,
+        &[
+            "--lint",
+            "--skip",
+            "descriptor_supported_version,missing_localisation,single_condition_or",
+        ],
+    );
+    command
+        .env("HEARTY_CACHE_DIR", empty.path())
+        .env("PATH", empty.path());
+    let result = output(&mut command);
+    assert!(result.status.success(), "{result}");
+    assert_eq!(
+        std::fs::read_dir(empty.path()).unwrap().count(),
+        0,
+        "{result}"
+    );
+}

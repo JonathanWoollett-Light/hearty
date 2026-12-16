@@ -52,6 +52,10 @@ Can be used in a GitHub action with
   run: hearty --lint --check
 ```
 
+### Skipping rules
+
+`--skip` turns rules off for a run, by the names the [rules site](https://jonathanwoollett-light.github.io/hearty/) gives them: `hearty --lint --check --skip unused_localisation field_order`.
+
 ## Usage
 
 ```text
@@ -70,6 +74,7 @@ Options:
       --lang <LANG>          Languages to check. May be repeated: --lang english --lang german. Defaults to english if neither --lang nor --all is given [possible values: brazilian_portuguese, chinese, english, french, german, japanese, korean, polish, russian, spanish]
       --lint                 Run linting checks. Enabled by default when no action flag is given
       --max-width <COLUMNS>  Maximum line width (tabs count as 4 columns). Formatting joins a short block onto one line only if the line fits, and rewraps comments of prose with a line wider than this [default: 100]
+      --skip <RULE>...       Rules not to run, named as the rules site names them: lints and formatting rules. List several, or repeat it: --skip indent bare_word, --skip indent,bare_word or --skip indent --skip bare_word
       --timings              Print a breakdown of where the run's time went to stderr: for each part (action, file, formatter rule, parse, lint step), the time threads spent in it summed over threads, its calls and its share
   -h, --help                 Print help
 ```

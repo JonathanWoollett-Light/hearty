@@ -283,6 +283,7 @@ pub fn rules_json() -> String {
         .collect();
     let document = json!({
         "block_kinds": BlockKind::ALL.map(block_kind),
+        "skippable": crate::rules::Skip::ids(),
         "constants": {
             "doubled_words": code_list(crate::loc_file::DOUBLED),
             "max_item_digits": crate::reflow::MAX_ITEM_DIGITS,

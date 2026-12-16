@@ -4410,6 +4410,24 @@ fn every_lint_and_change_is_documented() {
 }
 
 #[test]
+fn every_rule_on_the_site_can_be_skipped() {
+    let code = rules_json();
+    let skippable: BTreeSet<&str> = code["skippable"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|id| id.as_str().unwrap())
+        .collect();
+    // The redundant-field rules are skipped together, as `redundant_fields`.
+    let on_site: BTreeSet<&str> = RULES
+        .iter()
+        .map(|rule| rule.id)
+        .chain(["redundant_fields"])
+        .collect();
+    assert_eq!(skippable, on_site, "`--skip` and the rules site disagree");
+}
+
+#[test]
 fn ansi_escapes_become_spans() {
     assert_eq!(
         ansi_to_html("\x1b[33m⚠\x1b[0m a <b>\n\x1b[36;1;4mx\ny\x1b[0m"),

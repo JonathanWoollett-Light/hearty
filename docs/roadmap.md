@@ -16,7 +16,7 @@ It was drafted in December 2026 from MD at commit `b0423cd7c3` and HOI4 1.20.1, 
 
 ## How rules are chosen
 
-- **One set of rules, always on.** hearty is opinionated: every rule runs on every mod, and there are no levels, configuration files, suppression comments or baselines to turn rules down. So a rule ships only if it is right for nearly every mod (say 99.9% of them). A rule that a mod would reasonably want to turn off, MD's heuristics and its warnings among them, is [left out](#left-out).
+- **One set of rules, on by default.** hearty is opinionated: every rule runs on every mod unless `--skip` names it, and there are no levels, configuration files or suppression comments. `--skip` is for a mod that has to turn a rule off while it catches up, or that disagrees with one; it isn't a reason to ship a rule that's often wrong. So a rule ships only if it is right for nearly every mod (say 99.9% of them). A rule that a mod would reasonably want to turn off, MD's heuristics and its warnings among them, is [left out](#left-out).
 - **About how the game reads script.** Rules about how the game reads script hold in any mod. MD's systems (its economy, influence and leader rotation) and its house style (a log line in every effect, its naming schemes) are left out.
 - **Checked against vanilla.** A claim MD makes about the game was checked against the game's own files where it could be. Some don't hold outside MD; see [where MD's tooling is wrong](#where-mds-tooling-is-wrong). A claim that couldn't be checked without running the game was left out rather than guessed.
 - **Measured before it ships.** Each rule ran over vanilla HOI4 and the five benchmark mods with the [corpus tests](development.md#corpus-tests), and samples of its findings were read by hand, those in vanilla first, since vanilla is the nearest thing to ground truth. Each kind of false positive found became a test, or the rule was narrowed or dropped. Every rule has an entry on the rules site, which `every_lint_and_change_is_documented` enforces.
@@ -205,7 +205,7 @@ Narrowed or left out from the draft:
 
 ## Left out
 
-- **MD's heuristics and warnings**, which a mod would reasonably want to turn off and which hearty, with every rule always on, can't offer turned down:
+- **MD's heuristics and warnings**, which a mod would reasonably want to turn off, and which would make `--skip` part of every run rather than an exception:
   - `ai_weight_order`: a positive `add` after a `factor = 0` in AI weights, which some weights mean;
   - `unfiltered_targets`: a targeted decision with no `targets`, advice on speed rather than a mistake;
   - `unguarded_removal`: removing a modifier or building without checking it is there, which the game only logs;
@@ -228,7 +228,7 @@ Narrowed or left out from the draft:
   - no byte-order mark in `.txt` files (vanilla has one in 236 of its 2,234 `common/` files and 942 of its 2,058 `history/` files, and loads both kinds);
   - the history standardiser's fifteen commented sections;
   - one-space gaps before end-of-line comments, and `# ----` for `# ====`.
-- **MD's tooling around its checks:** levels, exemption lists (`validation_config.json`), baselines that report only what a change adds, and running only on changed lines. hearty's rules are few enough, and right often enough, to run on every file every time.
+- **MD's tooling around its checks:** levels, exemption lists (`validation_config.json`), baselines that report only what a change adds, and running only on changed lines. hearty has `--skip` to turn a rule off for the whole mod, but nothing narrower: its rules are few enough, and right often enough, to run on every file every time.
 - **Balance:** caps on modifiers, starting inflation, political power taken by focuses.
 - **Art:** DDS formats and mipmaps, meshes, unused textures, and art of the wrong shape for an event's window or a decision's icon. These need images read, and could be a group of their own later.
 - **Interface:** `.gui` files and scripted GUIs. Another kind of file, for a later roadmap.

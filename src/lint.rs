@@ -10,6 +10,7 @@
 //! says) and [`crate::simplify`] (logic that could be shorter).
 
 use crate::cst::{self, Block, Document, Edit, Entry, Span, Value};
+use crate::rules::Skip;
 use crate::walk::Area;
 
 /// How many rounds [`fix_text`] goes: a fix can uncover another (an `OR`
@@ -67,6 +68,54 @@ pub enum Lint {
 }
 
 impl Lint {
+    /// Every lint.
+    pub const ALL: [Self; 44] = [
+        Self::AllowedIsStatic,
+        Self::BareWord,
+        Self::ClampBounds,
+        Self::ConstructionProvince,
+        Self::ContradictoryAnd,
+        Self::DecisionFieldKind,
+        Self::DuplicateCondition,
+        Self::DuplicateDefinition,
+        Self::EffectArgument,
+        Self::ExistsScope,
+        Self::FractionScale,
+        Self::LimitInElse,
+        Self::LocBracket,
+        Self::LocColourCode,
+        Self::LocHeader,
+        Self::LocLine,
+        Self::LocPlaceholder,
+        Self::LocSpelling,
+        Self::MathBesideValue,
+        Self::MergeableScopes,
+        Self::Misnamed,
+        Self::NoopEffect,
+        Self::OutOfOrder,
+        Self::RandomListToRandom,
+        Self::RedundantAnd,
+        Self::RedundantThis,
+        Self::RepeatedCreateUnit,
+        Self::SelfFiringEvent,
+        Self::ShadowedBranch,
+        Self::ShortForm,
+        Self::SingleConditionOr,
+        Self::StatEffectMagnitude,
+        Self::TautologicalOr,
+        Self::TooltipHidesHidden,
+        Self::UndefinedDecision,
+        Self::UndefinedEvent,
+        Self::UndefinedFocus,
+        Self::UndefinedIdea,
+        Self::UndefinedModifier,
+        Self::UnknownEffect,
+        Self::UnknownLocCommand,
+        Self::UnknownTrigger,
+        Self::UnusedLocalisation,
+        Self::VariableComparison,
+    ];
+
     /// `count` fixes of this lint as a phrase for `--fix`'s summary, e.g. `2
     /// single-condition ORs unwrapped`.
     pub fn describe_fixes(self, count: usize) -> String {
@@ -248,29 +297,31 @@ impl<'src> Script<'_, 'src> {
     }
 }
 
-/// Every single-file lint's findings in `doc`, a file of `area`,
-/// in source order.
-pub fn check(doc: &Document<'_>, area: Area) -> Vec<Finding> {
+/// Every single-file lint's findings in `doc`, a file of `area`, but those
+/// of the lints `skip` turns off, in source order.
+pub fn check(doc: &Document<'_>, area: Area, skip: Skip) -> Vec<Finding> {
     let script = Script { area, doc };
     let mut findings = Vec::new();
     crate::misread::check(script, &mut findings);
     crate::logic::check(script, &mut findings);
     crate::simplify::check(script, &mut findings);
+    findings.retain(|finding| !skip.lint(finding.lint));
     findings.sort_by_key(|finding| (finding.span.start, finding.span.end, finding.lint));
     findings
 }
 
-/// Applies every fix of the single-file lints to `src` (a file of `area`),
+/// Applies every fix of the single-file lints but those `skip` turns off to
+/// `src` (a file of `area`),
 /// round after round until none is left: each round applies the fixes that
 /// don't overlap one another and lints the result again. Returns
 /// the new text and how many fixes of each lint were made, or `None` if
 /// nothing was fixed or `src` doesn't parse.
-pub fn fix_text(src: &str, area: Area) -> Option<(String, Vec<(Lint, usize)>)> {
+pub fn fix_text(src: &str, area: Area, skip: Skip) -> Option<(String, Vec<(Lint, usize)>)> {
     let mut text = src.to_owned();
     let mut counts: Vec<(Lint, usize)> = Vec::new();
     for _ in 0..MAX_FIX_ROUNDS {
         let doc = cst::parse(&text).ok()?;
-        let findings = check(&doc, area);
+        let findings = check(&doc, area, skip);
         let (edits, fixed) = accepted(&findings);
         if edits.is_empty() {
             break;
@@ -619,7 +670,7 @@ mod corpus {
                     let area = Area::of(relative, kind);
                     let doc = cst::parse(&text).ok()?;
                     let name = relative.display().to_string();
-                    let found = check(&doc, area)
+                    let found = check(&doc, area, Skip::default())
                         .into_iter()
                         .map(|finding| {
                             let line = text
@@ -637,15 +688,16 @@ mod corpus {
                             (finding.lint, format!("{name}:{line}: {shown}"))
                         })
                         .collect();
-                    let violation = fix_text(&text, area).and_then(|(fixed, _)| {
-                        if cst::parse(&fixed).is_err() {
-                            Some(format!("{name}: fixed text doesn't parse"))
-                        } else if fix_text(&fixed, area).is_some() {
-                            Some(format!("{name}: fixing again changes more"))
-                        } else {
-                            None
-                        }
-                    });
+                    let violation =
+                        fix_text(&text, area, Skip::default()).and_then(|(fixed, _)| {
+                            if cst::parse(&fixed).is_err() {
+                                Some(format!("{name}: fixed text doesn't parse"))
+                            } else if fix_text(&fixed, area, Skip::default()).is_some() {
+                                Some(format!("{name}: fixing again changes more"))
+                            } else {
+                                None
+                            }
+                        });
                     Some((name, found, violation))
                 })
                 .collect();

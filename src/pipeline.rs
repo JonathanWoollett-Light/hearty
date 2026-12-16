@@ -15,6 +15,7 @@ use crate::keys::{self, KeyUse};
 use crate::lint;
 use crate::redundant::{self, Finding};
 use crate::report::{Change, Changes, FileChange};
+use crate::rules::{Rule, Skip};
 use crate::schema::FileKind;
 use crate::walk::Area;
 use crate::{field_order, inline, layout, reflow, sort};
@@ -37,8 +38,10 @@ const STEPS: [Step; 9] = [
 
 /// One formatter rule run on `doc`, a script file of kind `kind`: the new
 /// text and its parse (if the rule made one), or `None` if it changes
-/// nothing. It records what it changed in the [`Changes`].
-type Step = fn(&Document<'_>, FileKind, usize, &mut Changes) -> Option<(String, Option<Block>)>;
+/// nothing, or if `skip` turns it off. It records what it changed in the
+/// [`Changes`].
+type Step =
+    fn(&Document<'_>, FileKind, usize, Skip, &mut Changes) -> Option<(String, Option<Block>)>;
 
 /// What the formatter rules made of a file.
 #[derive(Debug)]
@@ -161,22 +164,29 @@ pub struct Settings {
     pub lint: bool,
     /// See `--max-width`.
     pub max_width: usize,
+    /// The rules `--skip` turns off.
+    pub skip: Skip,
     /// Collect the words the files use and the keys the localisation files
     /// define, for the unused localisation (see [`crate::unused`]).
     pub usage: bool,
 }
 
-/// Runs every formatter rule over `doc`, a script file of kind `kind`, in
-/// the order of [`STEPS`], each on the text the one before left. Returns
+/// Runs every formatter rule but those `skip` turns off over `doc`, a
+/// script file of kind `kind`, in the order of [`STEPS`], each on the text the one before left. Returns
 /// `None` if the file is formatted already.
-fn format_doc(kind: FileKind, doc: &Document<'_>, max_width: usize) -> Option<Formatted> {
+fn format_doc(
+    kind: FileKind,
+    doc: &Document<'_>,
+    max_width: usize,
+    skip: Skip,
+) -> Option<Formatted> {
     let mut changes = Changes::default();
     let mut current: Option<Script> = None;
     for step in STEPS {
         let result = match current.as_mut() {
-            None => step(doc, kind, max_width, &mut changes),
+            None => step(doc, kind, max_width, skip, &mut changes),
             Some(script) => script
-                .with_doc(|doc| step(doc, kind, max_width, &mut changes))
+                .with_doc(|doc| step(doc, kind, max_width, skip, &mut changes))
                 .flatten(),
         };
         if let Some((text, root)) = result {
@@ -197,9 +207,12 @@ fn sort_step(
     doc: &Document<'_>,
     kind: FileKind,
     _max_width: usize,
+    skip: Skip,
     changes: &mut Changes,
 ) -> Option<(String, Option<Block>)> {
     let (text, moved, change) = match kind {
+        FileKind::NationalFocus if skip.rule(Rule::SortFocuses) => return None,
+        FileKind::Events if skip.rule(Rule::SortEvents) => return None,
         FileKind::NationalFocus => tracing::info_span!("sort focuses")
             .in_scope(|| sort::focuses(doc))
             .map(|(text, moved)| (text, moved, Change::FocusesReordered))?,
@@ -230,8 +243,12 @@ fn split_step(
     doc: &Document<'_>,
     kind: FileKind,
     _max_width: usize,
+    skip: Skip,
     changes: &mut Changes,
 ) -> Option<(String, Option<Block>)> {
+    if skip.rule(Rule::SplitDefinitions) {
+        return None;
+    }
     let (text, split) = tracing::info_span!("split definitions")
         .in_scope(|| layout::split_definitions(doc, kind))?;
     changes.add(Change::DefinitionsSplit, split);
@@ -244,8 +261,12 @@ fn field_order_step(
     doc: &Document<'_>,
     kind: FileKind,
     _max_width: usize,
+    skip: Skip,
     changes: &mut Changes,
 ) -> Option<(String, Option<Block>)> {
+    if skip.rule(Rule::FieldOrder) {
+        return None;
+    }
     let (text, blocks, root) =
         tracing::info_span!("field order").in_scope(|| field_order::apply_doc(doc, kind))?;
     changes.add(Change::FieldsReordered, blocks);
@@ -258,8 +279,12 @@ fn indent_step(
     doc: &Document<'_>,
     _kind: FileKind,
     _max_width: usize,
+    skip: Skip,
     changes: &mut Changes,
 ) -> Option<(String, Option<Block>)> {
+    if skip.rule(Rule::Indent) {
+        return None;
+    }
     let (text, lines) = tracing::info_span!("indent").in_scope(|| layout::indent(doc))?;
     changes.add(Change::LinesIndented, lines);
     Some((text, None))
@@ -271,10 +296,20 @@ fn inline_step(
     doc: &Document<'_>,
     kind: FileKind,
     max_width: usize,
+    skip: Skip,
     changes: &mut Changes,
 ) -> Option<(String, Option<Block>)> {
-    let (text, stats, root) =
-        tracing::info_span!("inline").in_scope(|| inline::apply_doc(doc, kind, max_width))?;
+    let (text, stats, root) = tracing::info_span!("inline").in_scope(|| {
+        inline::apply_doc(
+            doc,
+            kind,
+            max_width,
+            inline::Rules {
+                join: !skip.rule(Rule::JoinShortBlocks),
+                space: !skip.rule(Rule::NormaliseSpacing),
+            },
+        )
+    })?;
     changes.add(Change::BlocksJoined, stats.joined);
     changes.add(Change::SpacingFixed, stats.respaced);
     Some((text, root))
@@ -286,8 +321,12 @@ fn separators_step(
     doc: &Document<'_>,
     kind: FileKind,
     _max_width: usize,
+    skip: Skip,
     changes: &mut Changes,
 ) -> Option<(String, Option<Block>)> {
+    if skip.rule(Rule::BlankLineSeparators) {
+        return None;
+    }
     let (text, gaps) = tracing::info_span!("definition separators")
         .in_scope(|| layout::definition_separators(doc, kind))?;
     changes.add(Change::SeparatorsNormalised, gaps);
@@ -300,8 +339,12 @@ fn blank_lines_step(
     doc: &Document<'_>,
     _kind: FileKind,
     _max_width: usize,
+    skip: Skip,
     changes: &mut Changes,
 ) -> Option<(String, Option<Block>)> {
+    if skip.rule(Rule::BlankLines) {
+        return None;
+    }
     let (text, lines) = tracing::info_span!("blank lines").in_scope(|| layout::blank_lines(doc))?;
     changes.add(Change::BlankLinesRemoved, lines);
     Some((text, None))
@@ -313,8 +356,12 @@ fn reflow_step(
     doc: &Document<'_>,
     _kind: FileKind,
     max_width: usize,
+    skip: Skip,
     changes: &mut Changes,
 ) -> Option<(String, Option<Block>)> {
+    if skip.rule(Rule::ReflowComments) {
+        return None;
+    }
     let (text, reflowed) =
         tracing::info_span!("reflow comments").in_scope(|| reflow::apply_doc(doc, max_width))?;
     changes.add(Change::CommentsReflowed, reflowed);
@@ -327,9 +374,16 @@ fn whitespace_step(
     doc: &Document<'_>,
     _kind: FileKind,
     _max_width: usize,
+    skip: Skip,
     changes: &mut Changes,
 ) -> Option<(String, Option<Block>)> {
-    let (text, stats) = tracing::info_span!("whitespace").in_scope(|| layout::whitespace(doc))?;
+    let rules = layout::WhitespaceRules {
+        final_newline: !skip.rule(Rule::FinalNewline),
+        line_endings: !skip.rule(Rule::LineEndings),
+        trailing: !skip.rule(Rule::TrailingWhitespace),
+    };
+    let (text, stats) =
+        tracing::info_span!("whitespace").in_scope(|| layout::whitespace(doc, rules))?;
     changes.add(Change::TrailingWhitespace, stats.trailing);
     changes.add(Change::LineEndingsFixed, stats.line_endings);
     changes.add(Change::FinalNewline, usize::from(stats.final_newline));
@@ -342,7 +396,7 @@ fn whitespace_step(
 pub fn format_text(kind: FileKind, text: &str, max_width: usize) -> (String, Changes) {
     cst::parse(text)
         .ok()
-        .and_then(|doc| format_doc(kind, &doc, max_width))
+        .and_then(|doc| format_doc(kind, &doc, max_width, Skip::default()))
         .map_or_else(
             || (text.to_owned(), Changes::default()),
             |formatted| (formatted.text, formatted.changes),
@@ -403,6 +457,9 @@ pub fn process(file: &ScriptFile, settings: Settings) -> Outcome {
         let _span = tracing::info_span!("fix").entered();
         let findings = disk
             .with_doc(|doc| {
+                if settings.skip.rule(Rule::RedundantFields) {
+                    return Vec::new();
+                }
                 tracing::info_span!("redundant find")
                     .in_scope(|| redundant::find_doc(doc, file.kind))
             })
@@ -426,8 +483,8 @@ pub fn process(file: &ScriptFile, settings: Settings) -> Outcome {
         disk_findings = Some(findings);
         let area = Area::of(&file.relative, file.kind);
         let current = rewritten.as_ref().map_or(&disk.text, |script| &script.text);
-        if let Some((after, counts)) =
-            tracing::info_span!("lint fix").in_scope(|| lint::fix_text(current, area))
+        if let Some((after, counts)) = tracing::info_span!("lint fix")
+            .in_scope(|| lint::fix_text(current, area, settings.skip))
         {
             let mut changes = outcome
                 .fixed
@@ -453,7 +510,7 @@ pub fn process(file: &ScriptFile, settings: Settings) -> Outcome {
         let _span = tracing::info_span!("format").entered();
         let current = rewritten.as_mut().unwrap_or(&mut disk);
         if let Some(formatted) = current
-            .with_doc(|doc| format_doc(file.kind, doc, settings.max_width))
+            .with_doc(|doc| format_doc(file.kind, doc, settings.max_width, settings.skip))
             .flatten()
         {
             // The old text's tree is not needed again (should the write fail,
@@ -493,7 +550,7 @@ pub fn process(file: &ScriptFile, settings: Settings) -> Outcome {
             root,
             text,
         }) = disk
-            .with_doc(|doc| format_doc(file.kind, doc, settings.max_width))
+            .with_doc(|doc| format_doc(file.kind, doc, settings.max_width, settings.skip))
             .flatten()
         {
             // Neither tree is needed for the line stats, the longest step, so
@@ -518,6 +575,9 @@ pub fn process(file: &ScriptFile, settings: Settings) -> Outcome {
         let uses_keys = keys::uses_keys(area);
         let linted = disk.with_doc(|doc| {
             let findings = disk_findings.take().unwrap_or_else(|| {
+                if settings.skip.rule(Rule::RedundantFields) {
+                    return Vec::new();
+                }
                 tracing::info_span!("redundant find")
                     .in_scope(|| redundant::find_doc(doc, file.kind))
             });
@@ -526,7 +586,8 @@ pub fn process(file: &ScriptFile, settings: Settings) -> Outcome {
             } else {
                 Vec::new()
             };
-            let lints = tracing::info_span!("lints").in_scope(|| lint::check(doc, area));
+            let lints =
+                tracing::info_span!("lints").in_scope(|| lint::check(doc, area, settings.skip));
             let index = tracing::info_span!("index").in_scope(|| crate::index::of(doc, area));
             (findings, keys, lints, index)
         });
@@ -632,6 +693,7 @@ mod tests {
         format: true,
         lint: true,
         max_width: 100,
+        skip: crate::rules::Skip::NONE,
         usage: true,
     };
 

@@ -9,6 +9,7 @@
 //! [`spawn`] runs the check on a thread of its own while the rest of the lint
 //! works, and its output is buffered until the lint prints it.
 
+use crate::rules::{Rule, Skip};
 use keyvalues_parser::{Value as VdfValue, Vdf};
 use miette::{Diagnostic, NamedSource, SourceSpan};
 use serde_json::{Map, Value as JsonValue};
@@ -125,13 +126,8 @@ fn cache_path() -> std::path::PathBuf {
         .join(HOI4_CACHE_FILE)
 }
 
-/// Checks `descriptor` (the text of `descriptor.mod`) against the latest
-/// HOI4 version in `hoi4_data`, rendering its diagnostics to `report`.
-fn check_descriptor(
-    descriptor: &str,
-    hoi4_data: &serde_json::Value,
-    report: &mut Report,
-) -> Option<()> {
+/// The latest HOI4 version in `hoi4_data`, the app info steamcmd prints.
+fn latest_version(hoi4_data: &serde_json::Value) -> Option<semver::Version> {
     let branches = hoi4_data
         .as_object()?
         .get(HOI4_ID)?
@@ -150,8 +146,18 @@ fn check_descriptor(
             })
         })
         .collect::<Vec<_>>();
-    let latest_version = versions.into_iter().max()?;
+    versions.into_iter().max()
+}
 
+/// Checks `descriptor` (the text of `descriptor.mod`) for repeated keys,
+/// and its `supported_version` against `latest_version` if known, but for
+/// the checks `skip` turns off, rendering its diagnostics to `report`.
+fn check_descriptor(
+    descriptor: &str,
+    latest_version: Option<&semver::Version>,
+    skip: Skip,
+    report: &mut Report,
+) -> Option<()> {
     let src: Arc<str> = Arc::from(descriptor);
     let handler = crate::report_handler();
 
@@ -162,6 +168,9 @@ fn check_descriptor(
         // Check for duplicate keys.
         let key = key.read_string();
         if fields.contains(&key) && key != "replace_path" {
+            if skip.rule(Rule::DescriptorDuplicateKey) {
+                continue;
+            }
             let key_str = key.clone();
             let first_end = descriptor.find(&key_str).map_or(0, |p| p + key_str.len());
             let offset = descriptor
@@ -179,10 +188,12 @@ fn check_descriptor(
         }
 
         // Check supported_version field.
-        if key == "supported_version" {
+        if key == "supported_version"
+            && let Some(latest_version) = latest_version
+        {
             let req_str = value.read_string().ok()?;
             let req = semver::VersionReq::parse(&req_str).ok()?;
-            if !req.matches(&latest_version) {
+            if !req.matches(latest_version) {
                 let offset = descriptor.find(&req_str).unwrap_or(0);
                 let req_len = req_str.len();
                 let diag = DescriptorVersionMismatch {
@@ -203,8 +214,14 @@ fn check_descriptor(
 
 /// Checks the `replace_path`s of `descriptor` and of each launcher file in
 /// `launchers` (name and text): each path once per file, and each path of
-/// one file in the other, rendering the diagnostics to `report`.
-fn check_replace_paths(descriptor: &str, launchers: &[(String, String)], report: &mut Report) {
+/// one file in the other, but for the checks `skip` turns off, rendering the
+/// diagnostics to `report`.
+fn check_replace_paths(
+    descriptor: &str,
+    launchers: &[(String, String)],
+    skip: Skip,
+    report: &mut Report,
+) {
     let handler = crate::report_handler();
     let files: Vec<(&str, Arc<str>, ReplacePaths)> =
         std::iter::once(("descriptor.mod", descriptor))
@@ -218,7 +235,7 @@ fn check_replace_paths(descriptor: &str, launchers: &[(String, String)], report:
     for (name, src, paths) in &files {
         let mut seen = HashSet::new();
         for (path, span) in paths {
-            if !seen.insert(path) {
+            if !seen.insert(path) && !skip.rule(Rule::DuplicateReplacePath) {
                 let diagnostic = DuplicateReplacePath {
                     file: (*name).to_owned(),
                     path: path.clone(),
@@ -237,7 +254,10 @@ fn check_replace_paths(descriptor: &str, launchers: &[(String, String)], report:
             let (name, src, paths) = here;
             let mut seen = HashSet::new();
             for (path, span) in paths {
-                if seen.insert(path) && !there.2.iter().any(|(other, _)| other == path) {
+                if seen.insert(path)
+                    && !skip.rule(Rule::ReplacePathMismatch)
+                    && !there.2.iter().any(|(other, _)| other == path)
+                {
                     let diagnostic = ReplacePathMismatch {
                         file: (*name).to_owned(),
                         other: there.0.to_owned(),
@@ -353,16 +373,34 @@ fn resolve_steamcmd(report: &mut Report) -> Option<std::path::PathBuf> {
 /// HOI4 version: from the cache when it is fresh, else from steamcmd (which
 /// refreshes the cache). Without a version to compare with, nothing is
 /// reported.
-fn run(descriptor: &str, root: &Path) -> Report {
+fn run(descriptor: &str, root: &Path, skip: Skip) -> Report {
     let _span = tracing::info_span!("version check").entered();
     let mut report = Report::default();
     // A fresh cache answers without steamcmd, so steamcmd is only located (or
-    // downloaded) when the cache is missing or stale.
-    let hoi4_data_opt = tracing::info_span!("cache read")
+    // downloaded) when the cache is missing or stale; and neither is read
+    // when the version check is skipped.
+    let hoi4_data_opt = if skip.rule(Rule::DescriptorSupportedVersion) {
+        None
+    } else {
+        hoi4_data(&mut report)
+    };
+    let latest = hoi4_data_opt.as_ref().and_then(latest_version);
+    let _: Option<()> = tracing::info_span!("check descriptor")
+        .in_scope(|| check_descriptor(descriptor, latest.as_ref(), skip, &mut report));
+    tracing::info_span!("replace paths")
+        .in_scope(|| check_replace_paths(descriptor, &launchers(root), skip, &mut report));
+    report
+}
+
+/// The app info of HOI4, from the cache if it is fresh, else from steamcmd
+/// (noting in `report` if steamcmd is downloaded), which refreshes the
+/// cache.
+fn hoi4_data(report: &mut Report) -> Option<serde_json::Value> {
+    tracing::info_span!("cache read")
         .in_scope(read_cache)
         .or_else(|| {
             let data = tracing::info_span!("steamcmd").in_scope(|| {
-                let steamcmd = resolve_steamcmd(&mut report)?;
+                let steamcmd = resolve_steamcmd(report)?;
                 let out = std::process::Command::new(&steamcmd)
                     .args(["+login", "anonymous", "+app_info_print", HOI4_ID, "+quit"])
                     .output()
@@ -375,14 +413,7 @@ fn run(descriptor: &str, root: &Path) -> Report {
             })?;
             tracing::info_span!("cache write").in_scope(|| write_cache(&data));
             Some(data)
-        });
-    if let Some(hoi4_data) = hoi4_data_opt {
-        let _: Option<()> = tracing::info_span!("check descriptor")
-            .in_scope(|| check_descriptor(descriptor, &hoi4_data, &mut report));
-    }
-    tracing::info_span!("replace paths")
-        .in_scope(|| check_replace_paths(descriptor, &launchers(root), &mut report));
-    report
+        })
 }
 
 /// The launcher files beside `descriptor.mod` in the mod's folder `root`:
@@ -432,9 +463,10 @@ fn replace_paths(text: &str) -> ReplacePaths {
 }
 
 /// Starts checking `descriptor` (see [`run`]), the `descriptor.mod` of the
-/// mod's folder `root`, on a thread of its own; join it for the [`Report`].
-pub fn spawn(descriptor: String, root: PathBuf) -> std::thread::JoinHandle<Report> {
-    std::thread::spawn(move || run(&descriptor, &root))
+/// mod's folder `root`, but for the checks `skip` turns off, on a thread of
+/// its own; join it for the [`Report`].
+pub fn spawn(descriptor: String, root: PathBuf, skip: Skip) -> std::thread::JoinHandle<Report> {
+    std::thread::spawn(move || run(&descriptor, &root, skip))
 }
 
 /// Path where a downloaded steamcmd binary is cached alongside the version cache.
@@ -513,7 +545,7 @@ fn write_cache(data: &serde_json::Value) {
 #[cfg(test)]
 #[expect(clippy::unwrap_used, reason = "tests fail loudly by design")]
 mod tests {
-    use super::{Report, check_replace_paths, launchers};
+    use super::{Report, Skip, check_replace_paths, launchers};
 
     /// The messages `check_replace_paths` renders for `descriptor` and
     /// `launchers` (name and text), in order.
@@ -523,7 +555,7 @@ mod tests {
             .map(|&(name, text)| (name.to_owned(), text.to_owned()))
             .collect();
         let mut report = Report::default();
-        check_replace_paths(descriptor, &launchers, &mut report);
+        check_replace_paths(descriptor, &launchers, Skip::default(), &mut report);
         report
             .stderr
             .lines()

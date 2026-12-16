@@ -24,6 +24,7 @@ use crate::layout;
 use crate::lint::{Finding, Lint};
 use crate::pipeline::{Outcome, Settings, WriteFailure};
 use crate::report::{Change, Changes, FileChange};
+use crate::rules::{Rule, Skip};
 use std::path::Path;
 
 /// The byte order mark the game needs at the start of a localisation file.
@@ -418,21 +419,26 @@ fn lines(text: &str) -> impl Iterator<Item = (Line<'_>, usize)> {
     })
 }
 
-/// Formats `text`, a localisation file (see the module docs). Returns the
-/// new text and what changed, or `None` if it is formatted already. An empty
-/// file stays empty.
-pub fn format(text: &str) -> Option<(String, Changes)> {
+/// Formats `text`, a localisation file (see the module docs), but for the
+/// rules `skip` turns off. Returns the new text and what changed, or `None`
+/// if it is formatted already. An empty file stays empty.
+pub fn format(text: &str, skip: Skip) -> Option<(String, Changes)> {
     let body = text.trim_start_matches(BOM);
     if body.is_empty() {
         return None;
     }
     let mut changes = Changes::default();
-    if text.len() - body.len() != BOM.len_utf8() {
-        changes.add(Change::ByteOrderMark, 1);
-    }
-    let newline = layout::newline(body);
     let mut out = String::with_capacity(text.len() + 16);
-    out.push(BOM);
+    if skip.rule(Rule::ByteOrderMark) {
+        out.push_str(text.get(..text.len() - body.len()).unwrap_or_default());
+    } else {
+        if text.len() - body.len() != BOM.len_utf8() {
+            changes.add(Change::ByteOrderMark, 1);
+        }
+        out.push(BOM);
+    }
+    let bom = out.len();
+    let newline = layout::newline(body);
     let (mut laid_out, mut trailing, mut endings) = (0, 0, 0);
     let mut header_seen = false;
     for (line, next) in lines(body) {
@@ -479,18 +485,28 @@ pub fn format(text: &str) -> Option<(String, Changes)> {
             }
         };
         if laid {
+            if skip.rule(Rule::LocLayout) {
+                out.truncate(written_from);
+                out.push_str(untrimmed);
+            }
             // A line only trimmed is counted as trimmed, not laid out.
             if out.get(written_from..) != Some(untrimmed) {
                 laid_out += 1;
             }
             if untrimmed.len() < line.text.len() {
-                trailing += 1;
+                if skip.rule(Rule::TrailingWhitespace) {
+                    out.push_str(line.text.get(untrimmed.len()..).unwrap_or_default());
+                } else {
+                    trailing += 1;
+                }
             }
         }
         let terminator = body
             .get(line.start + line.text.len()..next)
             .unwrap_or_default();
-        if !terminator.is_empty() {
+        if skip.rule(Rule::LineEndings) {
+            out.push_str(terminator);
+        } else if !terminator.is_empty() {
             if terminator != newline {
                 endings += 1;
             }
@@ -500,9 +516,11 @@ pub fn format(text: &str) -> Option<(String, Changes)> {
     // Exactly one line break at the end, or none after nothing but blank
     // lines.
     let content_end = out.trim_end_matches(['\r', '\n']).len();
-    let has_content = content_end > BOM.len_utf8();
+    let has_content = content_end > bom;
     let wanted = content_end + if has_content { newline.len() } else { 0 };
-    if out.len() != wanted || (has_content && !out.ends_with(newline)) {
+    if !skip.rule(Rule::FinalNewline)
+        && (out.len() != wanted || (has_content && !out.ends_with(newline)))
+    {
         out.truncate(content_end);
         if has_content {
             out.push_str(newline);
@@ -1010,7 +1028,7 @@ pub fn process(file: &ScriptFile, settings: Settings) -> Outcome {
     };
     let format_span = || tracing::info_span!("localisation format");
     if settings.format
-        && let Some((formatted, changes)) = format_span().in_scope(|| format(&text))
+        && let Some((formatted, changes)) = format_span().in_scope(|| format(&text, settings.skip))
     {
         outcome.formatted = Some(FileChange::new(
             file.relative.clone(),
@@ -1030,7 +1048,7 @@ pub fn process(file: &ScriptFile, settings: Settings) -> Outcome {
         }
     }
     if settings.check
-        && let Some((formatted, changes)) = format_span().in_scope(|| format(&text))
+        && let Some((formatted, changes)) = format_span().in_scope(|| format(&text, settings.skip))
     {
         outcome.would_format = Some(FileChange::new(
             file.relative.clone(),
@@ -1049,6 +1067,9 @@ pub fn process(file: &ScriptFile, settings: Settings) -> Outcome {
         let linted = tracing::info_span!("localisation lints")
             .in_scope(|| lint_file(&text, language, settings.colours, settings.usage));
         outcome.lints = linted.findings;
+        outcome
+            .lints
+            .retain(|finding| !settings.skip.lint(finding.lint));
         outcome.index = linted.index;
         outcome.loc_keys = linted.keys;
         outcome.words = linted.words;
@@ -1062,10 +1083,11 @@ mod tests {
     use super::{Colours, DOUBLED, MISSPELLINGS, PLACEHOLDERS, format, lint_file, words};
     use crate::lint::Finding;
     use crate::report::Change;
+    use crate::rules::Skip;
 
     /// `text` formatted, or as it is.
     fn formatted(text: &str) -> String {
-        format(text).map_or_else(|| text.to_owned(), |(text, _)| text)
+        format(text, Skip::default()).map_or_else(|| text.to_owned(), |(text, _)| text)
     }
 
     /// The findings of the lints of `text`, a file of `language`.
@@ -1137,7 +1159,7 @@ mod tests {
             formatted(text),
             "\u{feff}l_english:\n # top\n key:0 \"A\"\n other: \"B\" # note\n\n ##x\n"
         );
-        let (_, changes) = format(text).unwrap();
+        let (_, changes) = format(text, Skip::default()).unwrap();
         let changes: Vec<(Change, usize)> = changes.iter().collect();
         assert_eq!(
             changes,
@@ -1152,13 +1174,13 @@ mod tests {
     #[test]
     fn leaves_formatted_and_broken_lines() {
         let text = "\u{feff}# about\nl_english:\n key:0 \"A \"quoted\" B\"\n";
-        assert_eq!(format(text), None);
+        assert_eq!(format(text, Skip::default()), None);
         // A line that isn't a sound key and value keeps its spacing.
         let text = "\u{feff}l_english:\n   key:0 \"open  \n\tbad line  \n  k:0 \"a\" tail \n";
         assert_eq!(formatted(text), text);
         // An empty file stays empty, without a byte order mark, and one of
         // blank lines keeps just the mark.
-        assert_eq!(format(""), None);
+        assert_eq!(format("", Skip::default()), None);
         assert_eq!(formatted("\u{feff}\n  \n"), "\u{feff}");
     }
 
@@ -1358,12 +1380,12 @@ mod corpus {
                 .par_iter()
                 .filter_map(|file| {
                     let text = std::fs::read_to_string(&file.path).ok()?;
-                    let formatted = match format(&text) {
+                    let formatted = match format(&text, crate::rules::Skip::default()) {
                         None => Ok(0),
                         Some((out, changes)) => {
                             if words(&text) != words(&out) {
                                 Err("output changes more than whitespace".to_owned())
-                            } else if format(&out).is_some() {
+                            } else if format(&out, crate::rules::Skip::default()).is_some() {
                                 Err("a second run changes the output".to_owned())
                             } else {
                                 Ok(changes.iter().map(|(_, count)| count).sum())

@@ -13,6 +13,27 @@ use crate::schema::{self, BlockKind, FileKind};
 /// The UTF-8 byte order mark, which belongs to no line.
 const BOM: char = '\u{feff}';
 
+/// Which of its rules [`whitespace`] applies.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct WhitespaceRules {
+    /// End the file with one line break (`final_newline`).
+    pub final_newline: bool,
+    /// Give every line the file's majority line ending (`line_endings`).
+    pub line_endings: bool,
+    /// Remove trailing spaces and tabs (`trailing_whitespace`).
+    pub trailing: bool,
+}
+
+impl WhitespaceRules {
+    /// Every rule.
+    #[cfg(test)]
+    pub const ALL: Self = Self {
+        final_newline: true,
+        line_endings: true,
+        trailing: true,
+    };
+}
+
 /// What [`whitespace`] changed.
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
 pub struct WhitespaceStats {
@@ -424,9 +445,10 @@ pub fn blank_lines(doc: &Document<'_>) -> Option<(String, usize)> {
 
 /// Removes the spaces and tabs ending each line (but inside a quoted string
 /// that spans lines), gives every line the file's majority line ending, and
-/// ends the file with exactly one line break (an empty file stays empty).
-/// Returns the new text and what changed, or `None` if nothing did.
-pub fn whitespace(doc: &Document<'_>) -> Option<(String, WhitespaceStats)> {
+/// ends the file with exactly one line break (an empty file stays empty),
+/// as `rules` ask. Returns the new text and what changed, or `None` if
+/// nothing did.
+pub fn whitespace(doc: &Document<'_>, rules: WhitespaceRules) -> Option<(String, WhitespaceStats)> {
     let src = doc.src;
     let strings = multiline_strings(doc);
     let newline = newline(src);
@@ -440,7 +462,7 @@ pub fn whitespace(doc: &Document<'_>) -> Option<(String, WhitespaceStats)> {
         let next = next_line(src, end);
         let line = src.get(start..end)?;
         // Inside a string, the line's end is text the game shows.
-        let kept = if in_string(&strings, end) {
+        let kept = if !rules.trailing || in_string(&strings, end) {
             line
         } else {
             line.trim_end_matches([' ', '\t'])
@@ -450,7 +472,9 @@ pub fn whitespace(doc: &Document<'_>) -> Option<(String, WhitespaceStats)> {
         }
         out.push_str(kept);
         let terminator = src.get(end..next)?;
-        if !terminator.is_empty() {
+        if !rules.line_endings {
+            out.push_str(terminator);
+        } else if !terminator.is_empty() {
             if terminator != newline {
                 stats.line_endings += 1;
             }
@@ -460,16 +484,18 @@ pub fn whitespace(doc: &Document<'_>) -> Option<(String, WhitespaceStats)> {
     }
     // Exactly one line break at the end.
     let content_end = out.trim_end_matches(['\r', '\n']).len();
-    if content_end > bom {
-        let wanted = content_end + newline.len();
-        if out.len() != wanted || !out.ends_with(newline) {
-            out.truncate(content_end);
-            out.push_str(newline);
+    if rules.final_newline {
+        if content_end > bom {
+            let wanted = content_end + newline.len();
+            if out.len() != wanted || !out.ends_with(newline) {
+                out.truncate(content_end);
+                out.push_str(newline);
+                stats.final_newline = true;
+            }
+        } else if out.len() > bom {
+            out.truncate(bom);
             stats.final_newline = true;
         }
-    } else if out.len() > bom {
-        out.truncate(bom);
-        stats.final_newline = true;
     }
     (out != src).then_some((out, stats))
 }
@@ -491,7 +517,7 @@ mod tests {
 
     fn spaces(src: &str) -> String {
         let doc = cst::parse(src).unwrap();
-        whitespace(&doc).map_or_else(|| src.to_owned(), |(text, _)| text)
+        whitespace(&doc, WhitespaceRules::ALL).map_or_else(|| src.to_owned(), |(text, _)| text)
     }
 
     #[test]
@@ -559,7 +585,7 @@ mod tests {
         assert_eq!(spaces(""), "");
         assert_eq!(spaces("\u{feff}a = b"), "\u{feff}a = b\n");
         let doc = cst::parse("a = b\n").unwrap();
-        assert!(whitespace(&doc).is_none());
+        assert!(whitespace(&doc, WhitespaceRules::ALL).is_none());
     }
 
     #[test]
@@ -606,7 +632,7 @@ mod corpus {
         ("indent", |doc, _| indent(doc)),
         ("blank_lines", |doc, _| blank_lines(doc)),
         ("whitespace", |doc, _| {
-            whitespace(doc).map(|(text, stats)| {
+            whitespace(doc, WhitespaceRules::ALL).map(|(text, stats)| {
                 (
                     text,
                     stats.trailing + stats.line_endings + usize::from(stats.final_newline),

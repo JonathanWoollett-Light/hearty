@@ -52,6 +52,24 @@ const MAX_ROUNDS: usize = 64;
 /// A tab advances to the next multiple of this many columns.
 pub const TAB_WIDTH: usize = 4;
 
+/// Which of its rules [`apply_doc`] applies.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Rules {
+    /// Join short blocks onto one line (`join_short_blocks`).
+    pub join: bool,
+    /// Normalise spacing (`normalise_spacing`).
+    pub space: bool,
+}
+
+impl Rules {
+    /// Both rules.
+    #[cfg(test)]
+    pub const ALL: Self = Self {
+        join: true,
+        space: true,
+    };
+}
+
 /// What [`apply_doc`] changed.
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
 pub struct Stats {
@@ -190,8 +208,9 @@ pub fn apply(src: &str, file: FileKind, max_width: usize) -> (String, Stats) {
     apply_observed(src, file, max_width, &mut |_| {})
 }
 
-/// Joins short blocks and normalises spacing in the parsed `doc`, keeping
-/// every line it creates within `max_width` columns (tabs count as 4).
+/// Joins short blocks and normalises spacing in the parsed `doc`, as `rules`
+/// ask, keeping every line it creates within `max_width` columns (tabs
+/// count as 4).
 /// Returns `None` if that changes nothing; else the new text, what changed,
 /// and the new text's parse when the last round made one (it does unless
 /// [`MAX_ROUNDS`] ran out).
@@ -199,8 +218,9 @@ pub fn apply_doc(
     doc: &Document<'_>,
     file: FileKind,
     max_width: usize,
+    rules: Rules,
 ) -> Option<(String, Stats, Option<Block>)> {
-    rounds(doc, file, max_width, &mut |_| {})
+    rounds(doc, file, max_width, rules, &mut |_| {})
 }
 
 /// [`apply`], calling `on_join` with the key path of every block it joins.
@@ -213,7 +233,7 @@ fn apply_observed(
 ) -> (String, Stats) {
     cst::parse(src)
         .ok()
-        .and_then(|doc| rounds(&doc, file, max_width, on_join))
+        .and_then(|doc| rounds(&doc, file, max_width, Rules::ALL, on_join))
         .map_or_else(
             || (src.to_owned(), Stats::default()),
             |(text, stats, _)| (text, stats),
@@ -386,16 +406,21 @@ fn respace_entry(src: &str, entry: &Entry, edits: &mut Vec<Edit>) -> bool {
     edits.len() > pushed
 }
 
-/// One spacing or joining round on `doc`. `None` if, defensively, an edit
-/// cannot be applied.
+/// One spacing or joining round on `doc`, of the rules `rules` ask for.
+/// `None` if, defensively, an edit cannot be applied.
 fn round(
     doc: &Document<'_>,
     file: FileKind,
     max_width: usize,
+    rules: Rules,
     on_join: &mut dyn FnMut(&[&str]),
     stats: &mut Stats,
 ) -> Option<Round> {
-    let (spacing, respaced) = spacing_edits(doc);
+    let (spacing, respaced) = if rules.space {
+        spacing_edits(doc)
+    } else {
+        (Vec::new(), 0)
+    };
     if !spacing.is_empty() {
         stats.respaced += respaced;
         // The next round re-parses: joining measures lines as they are
@@ -410,7 +435,7 @@ fn round(
         src: doc.src,
     };
     joiner.visit(&doc.root, &mut Vec::new(), &mut Vec::new());
-    if joiner.joins.is_empty() {
+    if !rules.join || joiner.joins.is_empty() {
         return Some(Round::Settled);
     }
     stats.joined += joiner.joins.len();
@@ -437,15 +462,17 @@ fn rounds(
     doc: &Document<'_>,
     file: FileKind,
     max_width: usize,
+    rules: Rules,
     on_join: &mut dyn FnMut(&[&str]),
 ) -> Option<(String, Stats, Option<Block>)> {
     let mut stats = Stats::default();
-    let Round::Changed(mut text) = round(doc, file, max_width, on_join, &mut stats)? else {
+    let Round::Changed(mut text) = round(doc, file, max_width, rules, on_join, &mut stats)? else {
         return None;
     };
     for _ in 1..MAX_ROUNDS {
         let next = cst::parse(&text).ok()?;
-        let Round::Changed(changed) = round(&next, file, max_width, on_join, &mut stats)? else {
+        let Round::Changed(changed) = round(&next, file, max_width, rules, on_join, &mut stats)?
+        else {
             let root = next.root;
             return Some((text, stats, Some(root)));
         };
