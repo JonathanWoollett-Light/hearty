@@ -1,7 +1,9 @@
 name: release-plz
 
-# On every push to master: publishes a release if the push merged the release
-# pull request, then opens or updates the release pull request (version bump
+# After ci.yml passes for a push to master, on the commit it checked, so
+# nothing is published from a commit CI failed: publishes a release if the
+# push merged the release pull request and cargo-deny passes in full, then
+# opens or updates the release pull request (version bump
 # and CHANGELOG.md) and turns on its auto-merge, so GitHub merges it once the
 # checks the master ruleset requires pass, and the push that makes runs this
 # again to publish it. Nothing is opened when no published file changed (see
@@ -14,8 +16,16 @@ name: release-plz
 # request would get no checks and could never merge, and its merge wouldn't run
 # this workflow to publish.
 
+# workflow_run, which zizmor's dangerous-triggers flags (zizmor.yml): it runs
+# with this workflow's permissions and secrets whatever triggered it. The job
+# runs only for ci.yml's push runs on master in this repository, so only on
+# commits already on master, never a pull request's.
 on:
-  push:
+  workflow_run:
+    workflows:
+      - ci
+    types:
+      - completed
     branches:
       - master
 
@@ -33,6 +43,10 @@ jobs:
   release-plz:
     name: Release-plz
     runs-on: ubuntu-latest
+    if: >-
+      github.event.workflow_run.conclusion == 'success'
+      && github.event.workflow_run.event == 'push'
+      && github.event.workflow_run.head_repository.full_name == github.repository
     concurrency:
       group: release-plz-${{ github.ref }}
       cancel-in-progress: false
@@ -44,32 +58,38 @@ jobs:
       releases_created: ${{ steps.release.outputs.releases_created }}
       releases: ${{ steps.release.outputs.releases }}
     steps:
+      # The commit CI checked, which a later push may have followed.
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ github.event.workflow_run.head_sha }}
           fetch-depth: 0
           persist-credentials: false
 
-      # The toolchain, components and profile in rust-toolchain.toml.
+      # The toolchain, components and profile in rust-toolchain.toml. CI has
+      # checked, linted and tested this commit.
       - name: Install Rust
         run: rustup toolchain install --no-self-update
 
-      - name: cargo check
-        run: cargo check
+      # In full: CI's Dependencies job lets through errors a change didn't
+      # add, such as a dependency yanked since. Then nothing is published
+      # until Dependabot's daily update fixes it; the version stays
+      # unpublished, so the first push to pass publishes it. The release pull
+      # request waits for this too (ci.yml's CI job).
+      - name: cargo deny check
+        id: deny
+        continue-on-error: true
+        uses: EmbarkStudios/cargo-deny-action@bb119f768ea239e765aeaef5769558d4f21213aa # v2.1.5
 
-      - name: cargo fmt --check
-        run: cargo fmt --check
-
-      - name: cargo clippy
-        run: cargo clippy -- --deny warnings
-
-      - name: cargo test
-        run: cargo test
+      - name: Hold back the release
+        if: steps.deny.outcome == 'failure'
+        run: echo "::warning::cargo deny check fails, so no release is published until it passes"
 
       # Runs first: tags the commit and creates a GitHub release if the
       # release PR was just merged.
       - name: release-plz release
         id: release
+        if: steps.deny.outcome == 'success'
         uses: release-plz/action@9e6a522cd311cdbedafbbb111a9aa82d2f97f90b # v0.5.149
         with:
           command: release

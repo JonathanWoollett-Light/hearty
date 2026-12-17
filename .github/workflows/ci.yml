@@ -62,12 +62,17 @@ jobs:
       - name: cargo test
         run: cargo test --locked -- --nocapture
 
-      # On release-plz's release pull request only: a release waits until the
-      # README's charts show a benchmark of the source it releases
-      # (docs/development.md's Releasing). Other changes don't need new charts.
+      # On release-plz's release pull request only, so a release waits for
+      # them (docs/development.md's Releasing): the README's charts show a
+      # benchmark of the source it releases, and cargo-deny passes in full,
+      # where the Dependencies job lets through errors a change didn't add.
       - name: Charts are current
         if: ${{ !cancelled() && github.event_name == 'pull_request' && startsWith(github.head_ref, 'release-plz-') }}
         run: python3 scripts/chart_stamp.py
+
+      - name: cargo deny check (release)
+        if: ${{ !cancelled() && github.event_name == 'pull_request' && startsWith(github.head_ref, 'release-plz-') }}
+        uses: EmbarkStudios/cargo-deny-action@bb119f768ea239e765aeaef5769558d4f21213aa # v2.1.5
 
   msrv:
     name: MSRV build
@@ -103,20 +108,37 @@ jobs:
     name: Dependencies (cargo-deny, cargo-machete)
     runs-on: ubuntu-latest
     steps:
+      # All history: the commit the change is based on is checked too.
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          fetch-depth: 0
           persist-credentials: false
 
-      # Advisories, licences, banned or duplicate crates and sources: deny.toml.
-      - name: cargo deny check
-        uses: EmbarkStudios/cargo-deny-action@bb119f768ea239e765aeaef5769558d4f21213aa # v2.1.5
-
-      - name: Install cargo-machete
-        if: ${{ !cancelled() }}
+      - name: Install cargo-deny and cargo-machete
         uses: taiki-e/install-action@b5eb9569a29786d1a546d194cfecdb4cb75a3814 # v2.90.14
         with:
-          tool: cargo-machete
+          tool: cargo-deny,cargo-machete
+
+      # Advisories, licences, banned or duplicate crates and sources: deny.toml.
+      # Fails only on errors the change adds, against the pull request's base
+      # or the commit before the push: an advisory or yank published since
+      # doesn't hold up every change, only releases (see the CI job), until
+      # Dependabot's daily update fixes it. With no base to compare (a force
+      # push), every error counts. The runner's stable Rust runs cargo
+      # metadata for it, as the base may pin another.
+      - name: cargo deny check (errors the change adds)
+        run: |
+          if git cat-file -e "${BASE_SHA}^{commit}" 2>/dev/null; then
+            git worktree add "$RUNNER_TEMP/base" "$BASE_SHA"
+            python3 scripts/deny_diff.py "$RUNNER_TEMP/base"
+          else
+            echo "No base commit to compare with; checking in full"
+            cargo deny check
+          fi
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+          RUSTUP_TOOLCHAIN: stable
 
       - name: cargo machete (unused dependencies)
         if: ${{ !cancelled() }}
