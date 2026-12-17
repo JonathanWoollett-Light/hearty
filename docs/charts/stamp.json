@@ -1,0 +1,17 @@
+{
+  "about": "Written by scripts/plot_benchmarks.py --docs, checked by scripts/chart_stamp.py.",
+  "alt": "hearty found 2,122,762 problems in five large Workshop mods, checking them all in 6.3 s and fixing them in 47 s",
+  "benchmarked_commit": "26142a2dcb5e8808a33aa531d3b88e3fe1d0396e",
+  "images": {
+    "dark/hero.png": "0e039b4594aa5f20df29f907d247e5ee879d85e181a39b5ade294479ef8d2959",
+    "dark/problems.png": "fc252ead8a1694dd080b00dcf12a75da3e8407b25731f6fb05ad120f5f4ca750",
+    "dark/speed.png": "d193f384189131ec86f180fe41aba6d861a1302d1ac4c76776fef03922fd4411",
+    "light/hero.png": "4c4329813afcf861659ff53e9272468a138ae62e637aa1374bd3484755dac683",
+    "light/problems.png": "04a5f41b2306d67ba02bb6d4c8887bad2d80fc87a5a5946e98dc1b519ecca1a9",
+    "light/speed.png": "410333189e3ff3a2e0dced7b2593946d5aac985c614477cfd20aca5ca704439e"
+  },
+  "trees": {
+    "benches": "e81dc97bea900a44b581480710c82864dece1ddf",
+    "src": "234db49486d0a8fdeba0855dbe95a9f4c491d981"
+  }
+}
