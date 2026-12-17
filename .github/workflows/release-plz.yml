@@ -66,6 +66,13 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
 
+      # On its branch, as checking out a SHA leaves none: release-plz opens
+      # the release pull request from the checked-out branch.
+      - name: Put the commit on its branch
+        run: git switch --force-create "$BRANCH"
+        env:
+          BRANCH: ${{ github.event.workflow_run.head_branch }}
+
       # The toolchain, components and profile in rust-toolchain.toml. CI has
       # checked, linted and tested this commit.
       - name: Install Rust
@@ -124,7 +131,7 @@ jobs:
         if: steps.release-pr.outputs.prs_created == 'true'
         run: gh pr merge --auto --rebase "$PR_URL"
         env:
-          PR_URL: ${{ fromJson(steps.release-pr.outputs.pr).html_url }}
+          PR_URL: ${{ fromJson(steps.release-pr.outputs.pr || '{}').html_url }}
           GH_TOKEN: ${{ steps.app-token.outputs.token }}
 
   build-binaries:
