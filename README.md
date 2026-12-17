@@ -3,6 +3,7 @@
 [![Crates.io Version](https://img.shields.io/crates/v/hearty)](https://crates.io/crates/hearty)
 [![Deps.rs Crate Dependencies (latest)](https://img.shields.io/deps-rs/hearty/latest)](https://crates.io/crates/hearty/dependencies)
 [![Crates.io Size](https://img.shields.io/crates/size/hearty)](https://crates.io/crates/hearty)
+[![Website](https://img.shields.io/website?url=https%3A%2F%2Fjonathanwoollett-light.github.io%2Fhearty%2F)](https://jonathanwoollett-light.github.io/hearty/)
 
 A formatter and linter for HOI4 mods.
 
