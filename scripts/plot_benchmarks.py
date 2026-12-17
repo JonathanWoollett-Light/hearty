@@ -9,8 +9,10 @@ Run the benchmark first (`cargo bench --bench workshop_mods`), then:
 RESULTS_JSON defaults to `target/tmp/workshop-mods/results.json` and the
 charts go to a `charts` directory next to it. `--docs` instead redraws the
 README's and docs/development.md's charts (hero, problems and speed, in both
-themes, in docs/charts) and the figures in the README's alt text for the
-hero chart. Three headline charts:
+themes, in docs/charts), the figures in the README's alt text for the
+hero chart, and docs/charts/stamp.json, which records the source the
+benchmark measured for CI to check (see chart_stamp.py); it needs results
+from a benchmark of a clean checkout. Three headline charts:
 
 - hero.<ext>                a poster: problems found, time to check and fix
 - problems.<ext>            what hearty finds in each mod
@@ -32,7 +34,6 @@ import datetime
 import html
 import json
 import math
-import re
 import sys
 from dataclasses import dataclass
 from pathlib import Path
@@ -47,16 +48,14 @@ try:
 except ImportError:  # pragma: no cover - depends on the environment
     sys.exit("plot_benchmarks.py needs matplotlib: pip install matplotlib")
 
-REPO = Path(__file__).resolve().parent.parent
+import chart_stamp
+from chart_stamp import DOCS_DIR, README, README_HERO, REPO, SOURCE_PATHS
+
 DEFAULT_RESULTS = REPO / "target" / "tmp" / "workshop-mods" / "results.json"
 
 # What `--docs` redraws: these charts, in every theme, in docs/charts/<theme>,
 # and the alt text of the hero chart in the README.
 DOCS_CHARTS = ("hero", "problems", "speed")
-DOCS_DIR = REPO / "docs" / "charts"
-README = REPO / "README.md"
-# The README's hero image: its alt text, then the rest of its tag.
-README_HERO = re.compile(r'(<img alt=")[^"]*(" src="[^"]*/docs/charts/light/hero\.png")')
 
 # Every chart is 16:9, 1920x1080 pixels at the default DPI.
 SIZE = (12.8, 7.2)
@@ -758,6 +757,15 @@ def main() -> int:
         for skipped in results.get("skipped", []):
             print(f"skipped {skipped['name']}: {skipped['reason']}", file=sys.stderr)
         return 1
+    source = results.get("hearty_source")
+    if args.docs and not (source and not source["dirty"] and sorted(source["trees"]) == sorted(SOURCE_PATHS) and all(source["trees"].values())):
+        print(
+            f"{args.results} isn't a benchmark of a clean checkout, so the charts couldn't be stamped "
+            f"with the source they show: commit or stash the changes to {' and '.join(f'{path}/' for path in SOURCE_PATHS)} and run "
+            "`cargo bench --bench workshop_mods` again (or leave out --docs to draw them elsewhere)",
+            file=sys.stderr,
+        )
+        return 1
     if args.docs:
         jobs = [(DOCS_DIR / name, THEMES[name], DOCS_CHARTS, "png") for name in sorted(THEMES)]
     else:
@@ -777,6 +785,8 @@ def main() -> int:
     if args.docs:
         changed = update_readme(mods)
         print(f"{'updated' if changed else 'kept'} the README's alt text: {readme_alt(mods)}")
+        chart_stamp.write(source)
+        print(f"wrote {chart_stamp.STAMP}, for the benchmark of {source['commit']}")
     return 0
 
 

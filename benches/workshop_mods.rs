@@ -23,7 +23,9 @@
 //!
 //! Every mod gets the same scenarios as the Millennium Dawn benchmark. The
 //! problems hearty reports (from `--check --lint`) and every timing are
-//! written to `results.json` in that directory, next to the flamegraphs.
+//! written to `results.json` in that directory, next to the flamegraphs,
+//! with the version of hearty's source measured, which the README's charts
+//! are stamped with (`scripts/chart_stamp.py`).
 
 #[path = "support/git.rs"]
 mod git;
@@ -41,10 +43,14 @@ use run::{
     settle,
 };
 use serde_json::{Value, json};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 use std::time::{SystemTime, UNIX_EPOCH};
 use workshop::{Found, MODS, WorkshopMod, locate, sync};
+
+/// What the README's charts measure: the folders `scripts/chart_stamp.py`
+/// checks the charts against (its `SOURCE_PATHS`).
+const SOURCE_PATHS: [&str; 2] = ["benches", "src"];
 
 /// A benchmarked mod's results.
 struct ModResult {
@@ -240,6 +246,7 @@ fn results_json(
         "generated_at_unix": generated,
         "hardware_threads": threads,
         "hearty": HEARTY,
+        "hearty_source": source_version(),
         "iterations": ITERATIONS,
         "mods": benchmarked.iter().map(|result| json!({
             "id": result.workshop_mod.id,
@@ -275,6 +282,27 @@ fn results_json(
             "reason": reason,
         })).collect::<Vec<_>>(),
     })
+}
+
+/// The version of hearty's source the benchmark measured: the commit, the
+/// git tree of each of [`SOURCE_PATHS`] in it, and whether the working copy
+/// changes them, when the trees aren't what was measured. Nulls where git
+/// can't say (no git, or not a checkout).
+fn source_version() -> Value {
+    let repo = Path::new(env!("CARGO_MANIFEST_DIR"));
+    let rev = |spec: &str| {
+        git::git(Some(repo), &["rev-parse", "--verify", spec])
+            .ok()
+            .map(|out| out.trim().to_owned())
+    };
+    let trees: serde_json::Map<String, Value> = SOURCE_PATHS
+        .iter()
+        .map(|path| ((*path).to_owned(), json!(rev(&format!("HEAD:{path}")))))
+        .collect();
+    let mut status = vec!["status", "--porcelain", "--"];
+    status.extend(SOURCE_PATHS);
+    let dirty = git::git(Some(repo), &status).map_or(true, |out| !out.trim().is_empty());
+    json!({ "commit": rev("HEAD"), "dirty": dirty, "trees": trees })
 }
 
 /// A table comparing the mods: their size, the time of the two combined

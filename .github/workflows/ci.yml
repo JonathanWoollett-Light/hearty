@@ -62,6 +62,13 @@ jobs:
       - name: cargo test
         run: cargo test --locked -- --nocapture
 
+      # On release-plz's release pull request only: a release waits until the
+      # README's charts show a benchmark of the source it releases
+      # (docs/development.md's Releasing). Other changes don't need new charts.
+      - name: Charts are current
+        if: ${{ !cancelled() && github.event_name == 'pull_request' && startsWith(github.head_ref, 'release-plz-') }}
+        run: python3 scripts/chart_stamp.py
+
   msrv:
     name: MSRV build
     runs-on: ubuntu-latest

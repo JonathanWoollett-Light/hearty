@@ -64,7 +64,7 @@ GitHub starts no workflows for pushes and merges made with `GITHUB_TOKEN`, so th
 - A GitHub App owned by the repository's owner, with no webhook and with read and write access to **Contents**, **Pull requests** and **Workflows**, installed on this repository only.
 - The App's client ID and a private key, as the secrets `BOT_CLIENT_ID` and `BOT_PRIVATE_KEY`, under both **Settings → Secrets and variables → Actions** and **→ Dependabot**. A run that Dependabot starts can only read Dependabot secrets.
 
-The README's charts are the one thing redrawn by hand, as their benchmark needs the Workshop mods and the game (see [Steam Workshop mods](#steam-workshop-mods)). After a release, redraw them as in [Charts](#charts) and commit them as `docs:`, which makes no release of its own. The images show at once, on GitHub and crates.io, since the README links to them on GitHub; the figures in the README's alt text go out with the next release.
+The README's charts are the one thing redrawn by hand, as their benchmark needs the Workshop mods and the game (see [Steam Workshop mods](#steam-workshop-mods)). A release waits for them: on the release pull request, CI runs `scripts/chart_stamp.py`, which fails while the charts show a benchmark of other source than the release's. Then redraw them as in [Charts](#charts) and commit them to master as `docs:`, which makes no release of its own; release-plz updates the release pull request, CI passes, and it merges. Only `src/` and `benches/` count, so a release of nothing but dependency updates doesn't need new charts. The images show at once, on GitHub and crates.io, since the README links to them on GitHub; the figures in the README's alt text go out with the release.
 
 ## Profiling
 
@@ -157,7 +157,7 @@ hearty uses the [mimalloc](https://github.com/microsoft/mimalloc) allocator, whi
 
 `python scripts/plot_benchmarks.py` (needs `pip install matplotlib`) draws 1920x1080 charts of the results in `target/tmp/workshop-mods/charts/`: `hero`, `problems` and `speed` (the README's and the two below), and `execution_time`, `formatting_changes` and `time_breakdown` in more detail. Options: another `results.json`, `--out DIR`, `--theme dark|light`, `--format png|svg|pdf`, and `--only CHART ...`.
 
-The README's charts live in `docs/charts`, one per theme. `--docs` redraws them, with the two below, and the figures in the README's alt text for the hero chart. To benchmark and redraw them:
+The README's charts live in `docs/charts`, one per theme. `--docs` redraws them, with the two below, and the figures in the README's alt text for the hero chart, and writes `docs/charts/stamp.json`: the git trees of `src/` and `benches/` the benchmark measured (which `results.json` records), the SHA-256 of each chart and the alt text. `python scripts/chart_stamp.py` checks the stamp against the checkout, as CI does on release pull requests. `--docs` refuses results from a checkout with changes to `src/` or `benches/`, since the stamp couldn't say what they measured. To benchmark and redraw them, on a clean checkout:
 
 ```bash
 cargo bench --bench workshop_mods && python scripts/plot_benchmarks.py --docs
