@@ -213,7 +213,7 @@ jobs:
       group: release-${{ github.ref }}
       cancel-in-progress: false
     permissions:
-      contents: write # create the release tag and GitHub release
+      contents: read
       id-token: write # crates.io trusted publishing (OIDC)
     outputs:
       releases_created: ${{ steps.release.outputs.releases_created }}
@@ -242,9 +242,22 @@ jobs:
         if: steps.deny.outcome == 'failure'
         run: echo "::warning::cargo deny check fails, so no release is published until it passes"
 
-      # Tags the commit and creates a GitHub release if the release pull
-      # request was just merged. No CARGO_REGISTRY_TOKEN: crates.io's trusted
-      # publishing exchanges the OIDC token (id-token: write above).
+      # For the tag: GitHub refuses GITHUB_TOKEN, which can't have the
+      # workflows permission, a tag on a commit that changes a workflow.
+      - name: Get a GitHub App token
+        id: app-token
+        if: steps.deny.outcome == 'success'
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          client-id: ${{ secrets.BOT_CLIENT_ID }}
+          private-key: ${{ secrets.BOT_PRIVATE_KEY }}
+          permission-contents: write
+          permission-workflows: write
+
+      # Publishes to crates.io, then tags the commit and creates a GitHub
+      # release, if the release pull request was just merged. No
+      # CARGO_REGISTRY_TOKEN: crates.io's trusted publishing exchanges the
+      # OIDC token (id-token: write above).
       - name: release-plz release
         id: release
         if: steps.deny.outcome == 'success'
@@ -252,7 +265,7 @@ jobs:
         with:
           command: release
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_TOKEN: ${{ steps.app-token.outputs.token }}
 
   # With the repository's GitHub App token (secrets BOT_CLIENT_ID and
   # BOT_PRIVATE_KEY), not GITHUB_TOKEN: GitHub starts no workflows for what
