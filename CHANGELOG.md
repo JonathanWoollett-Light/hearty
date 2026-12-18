@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.2.6](https://github.com/JonathanWoollett-Light/hearty/compare/v0.2.5...v0.2.6) - 2026-12-18
+
+### Other
+
+- bump walkdir from 3.0.0 to 3.1.1 in the dependencies group
+- website shield
+- update figures
+- bump the dependencies group with 7 updates
+- check the README's charts before a release
+
 ## [0.2.5](https://github.com/JonathanWoollett-Light/hearty/compare/v0.2.4...v0.2.5) - 2026-12-16
 
 ### Added
