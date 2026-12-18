@@ -316,58 +316,14 @@ jobs:
           PR_URL: ${{ fromJson(steps.release-pr.outputs.pr || '{}').html_url }}
           GH_TOKEN: ${{ steps.app-token.outputs.token }}
 
-  build-binaries:
-    name: Build ${{ matrix.target }}
+  # The release's binaries (binaries.yml).
+  binaries:
+    name: Binaries
     needs: publish
     if: needs.publish.outputs.releases_created == 'true'
-    runs-on: ${{ matrix.os }}
     permissions:
       contents: write # upload the binaries to the GitHub release
-    # Scripts read these from the environment: an expression expanded into a
-    # script's text could inject code into it.
-    env:
-      RELEASE_TAG: ${{ fromJson(needs.publish.outputs.releases)[0].tag }}
-      TARGET: ${{ matrix.target }}
-    strategy:
-      matrix:
-        include:
-          - os: ubuntu-latest
-            target: x86_64-unknown-linux-gnu
-          - os: windows-latest
-            target: x86_64-pc-windows-msvc
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: ${{ env.RELEASE_TAG }}
-          persist-credentials: false
-
-      # The toolchain in rust-toolchain.toml, with the target to build for.
-      - name: Install Rust
-        shell: bash
-        run: rustup toolchain install --target "$TARGET" --no-self-update
-
-      - name: Build
-        shell: bash
-        run: cargo build --release --target "$TARGET"
-
-      - name: Package (Linux)
-        if: matrix.os == 'ubuntu-latest'
-        run: tar czf hearty-x86_64-linux.tar.gz -C "target/$TARGET/release" hearty
-
-      - name: Package (Windows)
-        if: matrix.os == 'windows-latest'
-        shell: pwsh
-        run: Compress-Archive -Path "target\$env:TARGET\release\hearty.exe" -DestinationPath hearty-x86_64-windows.zip
-
-      - name: Upload (Linux)
-        if: matrix.os == 'ubuntu-latest'
-        run: gh release upload "$RELEASE_TAG" hearty-x86_64-linux.tar.gz
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-
-      - name: Upload (Windows)
-        if: matrix.os == 'windows-latest'
-        run: gh release upload "$env:RELEASE_TAG" hearty-x86_64-windows.zip
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+    # ./ rather than zizmor's $/, which actionlint doesn't accept yet.
+    uses: ./.github/workflows/binaries.yml # zizmor: ignore[self-repository]
+    with:
+      tag: ${{ fromJson(needs.publish.outputs.releases)[0].tag }}

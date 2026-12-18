@@ -1,0 +1,84 @@
+name: binaries
+
+# Builds the Linux and Windows binaries of a release and attaches them to its
+# GitHub release. ci.yml's release jobs call it after publishing a release. To
+# attach them to a release that has none (if a run failed after publishing),
+# run it by hand from the Actions tab with the release's tag; it replaces any
+# binaries the release has already.
+
+on:
+  workflow_call:
+    inputs:
+      tag:
+        description: The release's tag, such as v0.2.6
+        required: true
+        type: string
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: The release's tag, such as v0.2.6
+        required: true
+        type: string
+
+permissions: {}
+
+# As in ci.yml.
+env:
+  CARGO_INCREMENTAL: 0
+  CARGO_TERM_COLOR: always
+  RUSTUP_PERMIT_COPY_RENAME: 1
+
+jobs:
+  build:
+    name: Build ${{ matrix.target }}
+    runs-on: ${{ matrix.os }}
+    permissions:
+      contents: write # upload the binaries to the GitHub release
+    # Scripts read these from the environment: an expression expanded into a
+    # script's text could inject code into it.
+    env:
+      RELEASE_TAG: ${{ inputs.tag }}
+      TARGET: ${{ matrix.target }}
+    strategy:
+      matrix:
+        include:
+          - os: ubuntu-latest
+            target: x86_64-unknown-linux-gnu
+          - os: windows-latest
+            target: x86_64-pc-windows-msvc
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ env.RELEASE_TAG }}
+          persist-credentials: false
+
+      # The toolchain in rust-toolchain.toml, with the target to build for.
+      - name: Install Rust
+        shell: bash
+        run: rustup toolchain install --target "$TARGET" --no-self-update
+
+      - name: Build
+        shell: bash
+        run: cargo build --release --target "$TARGET"
+
+      - name: Package (Linux)
+        if: matrix.os == 'ubuntu-latest'
+        run: tar czf hearty-x86_64-linux.tar.gz -C "target/$TARGET/release" hearty
+
+      - name: Package (Windows)
+        if: matrix.os == 'windows-latest'
+        shell: pwsh
+        run: Compress-Archive -Path "target\$env:TARGET\release\hearty.exe" -DestinationPath hearty-x86_64-windows.zip
+
+      - name: Upload (Linux)
+        if: matrix.os == 'ubuntu-latest'
+        run: gh release upload --clobber "$RELEASE_TAG" hearty-x86_64-linux.tar.gz
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Upload (Windows)
+        if: matrix.os == 'windows-latest'
+        run: gh release upload --clobber "$env:RELEASE_TAG" hearty-x86_64-windows.zip
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
