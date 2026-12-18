@@ -3,7 +3,7 @@
 # advisories weekly (.github/workflows/audit.yml), since new advisories appear
 # without any change here.
 
-# Only the targets hearty ships binaries for (see release-plz.yml), so
+# Only the targets hearty ships binaries for (see ci.yml's build-binaries job), so
 # platform-only crates (e.g. r-efi for UEFI) don't need licence review.
 [graph]
 targets = [
