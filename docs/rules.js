@@ -1905,6 +1905,33 @@ window.HEARTY = {
           "files": [
             {
               "after": null,
+              "before": "focus_tree = {\n\tid = EXA_focus_tree\n\n\tfocus = {\n\t\tid = EXA_national_plan\n\t\tx = 0\n\t\ty = 0\n\t\tcost = 10\n\t}\n\n\tfocus = {\n\t\tid = EXA_army_reform\n\t\tprerequisite = { focus = EXA_national_plan }\n\t\trelative_position_id = EXA_national_plan\n\t\tx = 0\n\t\ty = 1\n\t\tcost = 10\n\t}\n\n\tfocus = {\n\t\tid = EXA_navy_reform\n\t\tprerequisite = { focus = EXA_national_plan }\n\t\trelative_position_id = EXA_national_plan\n\t\tx = 0\n\t\ty = 2\n\t\tcost = 10\n\t}\n}\n",
+              "path": "common/national_focus/example.txt"
+            }
+          ],
+          "output": "<span class=\"fg3\">line_through_focus</span>\n\n  <span class=\"fg3\">⚠</span> the line from `EXA_national_plan` to `EXA_navy_reform` runs straight through `EXA_army_reform` at (0, 1), which sits between them in the same column\n    ╭─[<span class=\"fg6 bold underline\">common/national_focus/example.txt:22:20</span>]\n <span class=\"dim\">21</span> │         id = EXA_navy_reform\n <span class=\"dim\">22</span> │         prerequisite = { focus = EXA_national_plan }\n    · <span class=\"fg5 bold\">                         ─────────────────────────</span>\n <span class=\"dim\">23</span> │         relative_position_id = EXA_national_plan\n    ╰────\n<span class=\"fg6\">  help: </span>move one of the focuses to another column\n",
+          "title": null
+        }
+      ],
+      "fix": false,
+      "group": "logic",
+      "id": "line_through_focus",
+      "notes": "Only for a prerequisite in the same column as the focus requiring it, whose line is drawn straight: where a line between two columns turns isn't checked. Positions are settled as for [overlapping focuses](#overlapping_focuses), and a focus that may be hidden by an `allow_branch` isn't reported against one that may be hidden too.",
+      "summary": "A prerequisite's line drawn through a focus between the two it joins.",
+      "title": "Line through a focus",
+      "what": "Reports a prerequisite in the same column as the focus requiring it when another focus sits in that column in a row between them.",
+      "why": "The line is drawn straight down the column, behind the focus between them, so it looks as if that focus is the prerequisite."
+    },
+    {
+      "applies_to": [],
+      "category": "lint",
+      "examples": [
+        {
+          "after_command": null,
+          "command": "hearty --lint",
+          "files": [
+            {
+              "after": null,
               "before": "EXA_is_pacific_power = {\n\ttag = USA\n\ttag = CHI\n}\n",
               "path": "common/scripted_triggers/example.txt"
             }

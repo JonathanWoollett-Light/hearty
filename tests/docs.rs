@@ -1703,6 +1703,77 @@ path=\"mod/example\"
               read or clicked.",
     },
     Rule {
+        code: &["LineThroughFocus"],
+        examples: &[Example {
+            args: &["--lint"],
+            changes: None,
+            diagnostics_only: true,
+            expect: &[
+                "the line from `EXA_national_plan` to `EXA_navy_reform` runs straight \
+                 through `EXA_army_reform`",
+            ],
+            files: &[
+                Source {
+                    path: "common/national_focus/example.txt",
+                    shown: true,
+                    text: "focus_tree = {
+	id = EXA_focus_tree
+
+	focus = {
+		id = EXA_national_plan
+		x = 0
+		y = 0
+		cost = 10
+	}
+
+	focus = {
+		id = EXA_army_reform
+		prerequisite = { focus = EXA_national_plan }
+		relative_position_id = EXA_national_plan
+		x = 0
+		y = 1
+		cost = 10
+	}
+
+	focus = {
+		id = EXA_navy_reform
+		prerequisite = { focus = EXA_national_plan }
+		relative_position_id = EXA_national_plan
+		x = 0
+		y = 2
+		cost = 10
+	}
+}
+",
+                },
+                Source {
+                    path: LOCALISATION,
+                    shown: false,
+                    text: "\u{feff}l_english:
+ EXA_national_plan:0 \"National Plan\"
+ EXA_army_reform:0 \"Army Reform\"
+ EXA_navy_reform:0 \"Navy Reform\"
+",
+                },
+            ],
+            title: "",
+        }],
+        fix: Some(false),
+        group: "logic",
+        id: "line_through_focus",
+        notes: "Only for a prerequisite in the same column as the focus requiring it, whose line \
+                is drawn straight: where a line between two columns turns isn't checked. \
+                Positions are settled as for [overlapping focuses](#overlapping_focuses), and a \
+                focus that may be hidden by an `allow_branch` isn't reported against one that \
+                may be hidden too.",
+        summary: "A prerequisite's line drawn through a focus between the two it joins.",
+        title: "Line through a focus",
+        what: "Reports a prerequisite in the same column as the focus requiring it when another \
+               focus sits in that column in a row between them.",
+        why: "The line is drawn straight down the column, behind the focus between them, so it \
+              looks as if that focus is the prerequisite.",
+    },
+    Rule {
         code: &["ContradictoryAnd"],
         examples: &[Example {
             args: &["--lint"],
