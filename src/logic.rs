@@ -113,7 +113,10 @@ pub fn check(script: Script<'_, '_>, out: &mut Vec<Finding>) {
     match script.area {
         Area::Events => events(src, &script.doc.root, out),
         Area::Decisions => decisions(src, &script.doc.root, out),
-        Area::NationalFocus => focus_order(src, &script.doc.root, out),
+        Area::NationalFocus => {
+            focus_order(src, &script.doc.root, out);
+            crate::focus_grid::check(src, &script.doc.root, out);
+        }
         Area::Characters
         | Area::DecisionCategories
         | Area::DynamicModifiers
@@ -684,7 +687,7 @@ mod tests {
 
     #[test]
     fn focuses_out_of_order() {
-        let src = "focus_tree = { focus = { id = b relative_position_id = a } focus = { id = a } focus = { id = c relative_position_id = a } }\n";
+        let src = "focus_tree = { focus = { id = b relative_position_id = a } focus = { id = a } focus = { id = c relative_position_id = a x = 2 } }\n";
         assert_eq!(
             findings_in("common/national_focus/a.txt", FileKind::NationalFocus, src),
             ["out_of_order: relative_position_id = a"]

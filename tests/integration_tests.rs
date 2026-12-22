@@ -1212,7 +1212,7 @@ fn test_lint_default() {
     let Run { stderr, stdout, .. } = &result;
 
     assert!(!result.status.success(), "{result}");
-    assert!(stderr.contains("lint found 72 problem(s)"), "{result}");
+    assert!(stderr.contains("lint found 74 problem(s)"), "{result}");
     assert!(!stdout.contains("Format"), "{result}");
     assert!(
         stdout.contains("\nFound 10/81 missing localisations.\n"),
@@ -1281,7 +1281,10 @@ fn test_lint_default() {
         stderr.contains(&format!("[events{sep}cycle.txt:23:10]")),
         "{result}"
     );
-    assert!(!stderr.contains("shared_line.txt"), "{result}");
+    assert!(
+        !stderr.contains(&format!("[events{sep}shared_line.txt")),
+        "{result}"
+    );
 
     // Redundant fields: the first 10 are shown, those that --fix leaves
     // (both in the alphabetically first file) with their own help.
@@ -1406,7 +1409,7 @@ Found 10/81 missing localisations.
 {result}"
         );
         assert!(
-            result.stderr.contains("lint found 72 problem(s)"),
+            result.stderr.contains("lint found 74 problem(s)"),
             "{args:?}
 {result}"
         );
@@ -1453,7 +1456,7 @@ fn test_lint_all_languages() {
         "{result}"
     );
     assert!(
-        result.stderr.contains("lint found 143 problem(s)"),
+        result.stderr.contains("lint found 145 problem(s)"),
         "{result}"
     );
     for key in ["nested.1", "chains.3.d_war", "latin.1"] {
@@ -1592,11 +1595,12 @@ fn test_all_actions() {
     ];
     assert!(order.is_sorted(), "{result}");
     // Formatting sorted every focus tree but the cycle's, whose focus placed
-    // relative to a later one is still reported.
+    // relative to a later one is still reported, as are the overlapping
+    // focuses of `cycle.txt` and `shared_line.txt`.
     assert!(
         result
             .stdout
-            .contains("Found 1 script problems (0 fixable with --fix)."),
+            .contains("Found 3 script problems (0 fixable with --fix)."),
         "{result}"
     );
     assert!(
@@ -1606,7 +1610,7 @@ fn test_all_actions() {
         "{result}"
     );
     assert!(
-        result.stderr.contains("lint found 13 problem(s)"),
+        result.stderr.contains("lint found 15 problem(s)"),
         "{result}"
     );
 }

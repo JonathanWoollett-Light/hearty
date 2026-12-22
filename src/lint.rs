@@ -44,6 +44,7 @@ pub enum Lint {
     Misnamed,
     NoopEffect,
     OutOfOrder,
+    OverlappingFocuses,
     RandomListToRandom,
     RedundantAnd,
     RedundantThis,
@@ -69,7 +70,7 @@ pub enum Lint {
 
 impl Lint {
     /// Every lint.
-    pub const ALL: [Self; 44] = [
+    pub const ALL: [Self; 45] = [
         Self::AllowedIsStatic,
         Self::BareWord,
         Self::ClampBounds,
@@ -93,6 +94,7 @@ impl Lint {
         Self::Misnamed,
         Self::NoopEffect,
         Self::OutOfOrder,
+        Self::OverlappingFocuses,
         Self::RandomListToRandom,
         Self::RedundantAnd,
         Self::RedundantThis,
@@ -152,6 +154,7 @@ impl Lint {
             | Self::MergeableScopes
             | Self::NoopEffect
             | Self::OutOfOrder
+            | Self::OverlappingFocuses
             | Self::RandomListToRandom
             | Self::RepeatedCreateUnit
             | Self::SelfFiringEvent
@@ -198,6 +201,7 @@ impl Lint {
             Self::Misnamed => "misnamed",
             Self::NoopEffect => "noop_effect",
             Self::OutOfOrder => "out_of_order",
+            Self::OverlappingFocuses => "overlapping_focuses",
             Self::RandomListToRandom => "random_list_to_random",
             Self::RedundantAnd => "redundant_and",
             Self::RedundantThis => "redundant_this",

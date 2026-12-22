@@ -1878,6 +1878,33 @@ window.HEARTY = {
           "files": [
             {
               "after": null,
+              "before": "focus_tree = {\n\tid = EXA_focus_tree\n\n\tfocus = {\n\t\tid = EXA_national_plan\n\t\tx = 0\n\t\ty = 0\n\t\tcost = 10\n\t}\n\n\tfocus = {\n\t\tid = EXA_army_reform\n\t\tprerequisite = { focus = EXA_national_plan }\n\t\trelative_position_id = EXA_national_plan\n\t\tx = 0\n\t\ty = 1\n\t\tcost = 10\n\t}\n\n\tfocus = {\n\t\tid = EXA_navy_reform\n\t\tprerequisite = { focus = EXA_national_plan }\n\t\trelative_position_id = EXA_national_plan\n\t\tx = 1\n\t\ty = 1\n\t\tcost = 10\n\t}\n}\n",
+              "path": "common/national_focus/example.txt"
+            }
+          ],
+          "output": "<span class=\"fg3\">overlapping_focuses</span>\n\n  <span class=\"fg3\">⚠</span> `EXA_navy_reform` is drawn at (1, 1), one column from `EXA_army_reform` at (0, 1): a focus is two columns wide, so they overlap\n    ╭─[<span class=\"fg6 bold underline\">common/national_focus/example.txt:24:3</span>]\n <span class=\"dim\">23</span> │         relative_position_id = EXA_national_plan\n <span class=\"dim\">24</span> │         x = 1\n    · <span class=\"fg5 bold\">        ─────</span>\n <span class=\"dim\">25</span> │         y = 1\n    ╰────\n<span class=\"fg6\">  help: </span>move one of them, so their columns are at least two apart\n",
+          "title": null
+        }
+      ],
+      "fix": false,
+      "group": "logic",
+      "id": "overlapping_focuses",
+      "notes": "A focus is at its `x` and `y`, counted from the focus its `relative_position_id` names. Only positions the file settles count: not a focus with an `offset`, a coordinate that isn't a whole number, or one placed by a focus of another file. Each `focus_tree` is a grid of its own, and the shared focuses of a file share one only with those joined to them by a prerequisite or a position. Two focuses that may both be hidden by an `allow_branch` (their own or a prerequisite's) may be alternatives drawn in one place, so they aren't reported.",
+      "summary": "Two focuses drawn over each other.",
+      "title": "Overlapping focuses",
+      "what": "Reports a focus in the same row as an earlier focus of its tree, at the same column or the next one.",
+      "why": "A focus is drawn two columns wide, so the two cover each other, and one can't be read or clicked."
+    },
+    {
+      "applies_to": [],
+      "category": "lint",
+      "examples": [
+        {
+          "after_command": null,
+          "command": "hearty --lint",
+          "files": [
+            {
+              "after": null,
               "before": "EXA_is_pacific_power = {\n\ttag = USA\n\ttag = CHI\n}\n",
               "path": "common/scripted_triggers/example.txt"
             }
