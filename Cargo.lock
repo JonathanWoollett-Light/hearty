@@ -682,9 +682,9 @@ dependencies = [
 
 [[package]]
 name = "jomini"
-version = "0.39.2"
+version = "0.39.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "9e6bef28ab5468587e3c2a0a2dae38fb2fe8b7f5aa86ea1398f95bbd761fba5d"
+checksum = "42a691a2471d16fe67e1cb0bd84783bf83b9a1a6dbe3c5ec775277c698d8686f"
 dependencies = [
  "flate2",
  "itoa",
