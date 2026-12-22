@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.2.7](https://github.com/JonathanWoollett-Light/hearty/compare/v0.2.6...v0.2.7) - 2026-12-22
+
+### Other
+
+- bump jomini from 0.39.2 to 0.39.3 in the dependencies group
+- build release binaries in a workflow that can also run by hand
+
 ## [0.2.6](https://github.com/JonathanWoollett-Light/hearty/compare/v0.2.5...v0.2.6) - 2026-12-18
 
 ### Other
