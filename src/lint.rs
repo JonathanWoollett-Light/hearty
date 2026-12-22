@@ -33,6 +33,7 @@ pub enum Lint {
     ExistsScope,
     FractionScale,
     LimitInElse,
+    LineThroughFocus,
     LocBracket,
     LocColourCode,
     LocHeader,
@@ -70,7 +71,7 @@ pub enum Lint {
 
 impl Lint {
     /// Every lint.
-    pub const ALL: [Self; 45] = [
+    pub const ALL: [Self; 46] = [
         Self::AllowedIsStatic,
         Self::BareWord,
         Self::ClampBounds,
@@ -83,6 +84,7 @@ impl Lint {
         Self::ExistsScope,
         Self::FractionScale,
         Self::LimitInElse,
+        Self::LineThroughFocus,
         Self::LocBracket,
         Self::LocColourCode,
         Self::LocHeader,
@@ -144,6 +146,7 @@ impl Lint {
             | Self::DuplicateDefinition
             | Self::EffectArgument
             | Self::FractionScale
+            | Self::LineThroughFocus
             | Self::LocBracket
             | Self::LocColourCode
             | Self::LocHeader
@@ -190,6 +193,7 @@ impl Lint {
             Self::ExistsScope => "exists_scope",
             Self::FractionScale => "fraction_scale",
             Self::LimitInElse => "limit_in_else",
+            Self::LineThroughFocus => "line_through_focus",
             Self::LocBracket => "loc_bracket",
             Self::LocColourCode => "loc_colour_code",
             Self::LocHeader => "loc_header",

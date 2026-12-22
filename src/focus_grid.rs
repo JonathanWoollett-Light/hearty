@@ -1,5 +1,6 @@
 //! Lints of where focuses sit on their tree's grid: two focuses drawn over
-//! each other.
+//! each other, and a prerequisite's line drawn through a focus between the
+//! two it joins.
 //!
 //! A focus is at its `x` and `y` (0 if not written), counted from the focus
 //! its `relative_position_id` names, if any. Only positions this file
@@ -56,6 +57,7 @@ pub fn check(src: &str, root: &Block, out: &mut Vec<Finding>) {
     let positions = positions(&focuses, &by_id);
     let hidden = hidden(&focuses, &by_id);
     overlaps(&focuses, &positions, &hidden, out);
+    lines(&focuses, &by_id, &positions, &hidden, out);
 }
 
 /// The focuses of the file whose root is `root`, in file order, each on its
@@ -299,6 +301,77 @@ fn overlaps(
     }
 }
 
+/// Reports each prerequisite in the same column as the focus requiring it
+/// whose line, drawn straight between them, goes through a focus in a row
+/// between them.
+fn lines(
+    focuses: &[Focus<'_>],
+    by_id: &HashMap<(usize, &str), usize>,
+    positions: &[Option<(i64, i64)>],
+    hidden: &[bool],
+    out: &mut Vec<Finding>,
+) {
+    // The placed focuses of each grid's columns.
+    let mut columns: BTreeMap<(usize, i64), Vec<(i64, usize)>> = BTreeMap::new();
+    for (index, focus) in focuses.iter().enumerate() {
+        if let Some(Some((x, y))) = positions.get(index) {
+            columns
+                .entry((focus.grid, *x))
+                .or_default()
+                .push((*y, index));
+        }
+    }
+    for column in columns.values_mut() {
+        column.sort_unstable();
+    }
+    for (index, focus) in focuses.iter().enumerate() {
+        let Some(Some((x, y))) = positions.get(index).copied() else {
+            continue;
+        };
+        let focus_hidden = hidden.get(index).copied().unwrap_or(false);
+        for &(required, span) in &focus.prerequisites {
+            let Some(&other) = by_id.get(&(focus.grid, required)) else {
+                continue;
+            };
+            let Some(Some((other_x, other_y))) = positions.get(other).copied() else {
+                continue;
+            };
+            if other_x != x {
+                continue;
+            }
+            let (top, bottom) = (y.min(other_y), y.max(other_y));
+            let Some(column) = columns.get(&(focus.grid, x)) else {
+                continue;
+            };
+            let crossed = column.iter().find(|&&(row, between)| {
+                row > top
+                    && row < bottom
+                    && between != index
+                    && between != other
+                    && !(focus_hidden && hidden.get(between).copied().unwrap_or(false))
+            });
+            if let Some(&(row, between)) = crossed {
+                let Some(through) = focuses.get(between) else {
+                    continue;
+                };
+                out.push(
+                    Finding::new(
+                        Lint::LineThroughFocus,
+                        span,
+                        format!(
+                            "the line from `{required}` to {} runs straight through {} at \
+                             ({x}, {row}), which sits between them in the same column",
+                            name(focus),
+                            name(through)
+                        ),
+                    )
+                    .help("move one of the focuses to another column"),
+                );
+            }
+        }
+    }
+}
+
 #[cfg(test)]
 #[expect(clippy::unwrap_used, reason = "tests fail loudly by design")]
 mod tests {
@@ -387,5 +460,39 @@ mod tests {
             ),
             ["overlapping_focuses: x = 1"]
         );
+    }
+
+    #[test]
+    fn lines_through_focuses() {
+        assert_eq!(
+            findings(&tree(&[
+                "id = a x = 0 y = 0",
+                "id = b x = 0 y = 1 prerequisite = { focus = a }",
+                "id = c x = 0 y = 2 prerequisite = { focus = a } prerequisite = { focus = b }",
+            ])),
+            ["line_through_focus: focus = a"]
+        );
+        for fine in [
+            // Nothing between them.
+            tree(&[
+                "id = a x = 0 y = 0",
+                "id = b x = 2 y = 1",
+                "id = c x = 0 y = 2 prerequisite = { focus = a }",
+            ]),
+            // Another column: where the line bends isn't known.
+            tree(&[
+                "id = a x = 0 y = 0",
+                "id = b x = 0 y = 1",
+                "id = c x = 2 y = 2 prerequisite = { focus = a }",
+            ]),
+            // Both may be hidden.
+            tree(&[
+                "id = a x = 0 y = 0",
+                "id = b x = 0 y = 1 allow_branch = { a = b }",
+                "id = c x = 0 y = 2 prerequisite = { focus = a } allow_branch = { c = d }",
+            ]),
+        ] {
+            assert_eq!(findings(&fine), Vec::<String>::new(), "{fine}");
+        }
     }
 }
