@@ -43,6 +43,7 @@ mod cst;
 mod docs;
 mod field_order;
 mod files;
+mod focus_grid;
 mod game;
 mod index;
 mod inline;

@@ -1633,6 +1633,76 @@ path=\"mod/example\"
               in vanilla, no focus comes before the focus it is placed by.",
     },
     Rule {
+        code: &["OverlappingFocuses"],
+        examples: &[Example {
+            args: &["--lint"],
+            changes: None,
+            diagnostics_only: true,
+            expect: &["`EXA_navy_reform` is drawn at (1, 1), one column from `EXA_army_reform`"],
+            files: &[
+                Source {
+                    path: "common/national_focus/example.txt",
+                    shown: true,
+                    text: "focus_tree = {
+	id = EXA_focus_tree
+
+	focus = {
+		id = EXA_national_plan
+		x = 0
+		y = 0
+		cost = 10
+	}
+
+	focus = {
+		id = EXA_army_reform
+		prerequisite = { focus = EXA_national_plan }
+		relative_position_id = EXA_national_plan
+		x = 0
+		y = 1
+		cost = 10
+	}
+
+	focus = {
+		id = EXA_navy_reform
+		prerequisite = { focus = EXA_national_plan }
+		relative_position_id = EXA_national_plan
+		x = 1
+		y = 1
+		cost = 10
+	}
+}
+",
+                },
+                Source {
+                    path: LOCALISATION,
+                    shown: false,
+                    text: "\u{feff}l_english:
+ EXA_national_plan:0 \"National Plan\"
+ EXA_army_reform:0 \"Army Reform\"
+ EXA_navy_reform:0 \"Navy Reform\"
+",
+                },
+            ],
+            title: "",
+        }],
+        fix: Some(false),
+        group: "logic",
+        id: "overlapping_focuses",
+        notes: "A focus is at its `x` and `y`, counted from the focus its `relative_position_id` \
+                names. Only positions the file settles count: not a focus with an `offset`, a \
+                coordinate that isn't a whole number, or one placed by a focus of another file. \
+                Each `focus_tree` is a grid of its own, and the shared focuses of a file share \
+                one only with those joined to them by a prerequisite or a position. Two focuses \
+                that may both be hidden by an `allow_branch` (their own or a prerequisite's) may \
+                be alternatives drawn in one place, so they aren't reported.",
+        summary: "Two focuses drawn over each other.",
+        title: "Overlapping focuses",
+        what: "Reports a focus in the same row as an earlier focus of its tree, at the same \
+               column or the next one.",
+        why: "A focus is drawn two columns wide, so the two cover each other, and one can't be \
+              read or clicked.",
+    },
+    Rule {
         code: &["ContradictoryAnd"],
         examples: &[Example {
             args: &["--lint"],
