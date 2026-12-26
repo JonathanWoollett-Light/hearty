@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.2.8](https://github.com/JonathanWoollett-Light/hearty/compare/v0.2.7...v0.2.8) - 2026-12-26
+
+### Added
+
+- report prerequisite lines drawn through a focus
+- report focuses drawn over each other
+
+### Other
+
+- bump thiserror from 2.0.23 to 2.0.24 in the dependencies group
+- bump the dependencies group with 2 updates
+
 ## [0.2.7](https://github.com/JonathanWoollett-Light/hearty/compare/v0.2.6...v0.2.7) - 2026-12-22
 
 ### Other
